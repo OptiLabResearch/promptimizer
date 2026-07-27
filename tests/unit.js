@@ -222,7 +222,11 @@ export async function runUnitTests() {
   await runTest("verifyTurnstileToken throws on missing token", async () => {
     let threw = false;
     try {
-      await verifyTurnstileToken({}, { headers: new Map() }, { TURNSTILE_SECRET_KEY: "secret" });
+      await verifyTurnstileToken(
+        {},
+        { headers: new Map(), url: "https://promptimizer.example/api/optimize-prompt" },
+        { TURNSTILE_SECRET_KEY: "secret" }
+      );
     } catch (e) {
       if (e instanceof ValidationError && e.message.includes("Security verification")) threw = true;
     }
@@ -232,6 +236,14 @@ export async function runUnitTests() {
   await runTest("verifyTurnstileToken bypasses when api_key is present", async () => {
     // Should run without throwing since api_key is present (bypassing Turnstile)
     await verifyTurnstileToken({ api_key: "my_key" }, {}, {});
+  });
+
+  await runTest("verifyTurnstileToken bypasses on local dev host", async () => {
+    await verifyTurnstileToken(
+      {},
+      { headers: new Map(), url: "http://localhost:8788/api/optimize-prompt" },
+      { TURNSTILE_SECRET_KEY: "secret", HOSTED_PROVIDER: "groq", GROQ_API_KEY: "k" }
+    );
   });
 
   return results;

@@ -2265,8 +2265,6 @@
 
         </div>
 
-        <!-- Cloudflare Turnstile Container -->
-        <div id="main-turnstile-container" style="display: none; padding: 0 16px 12px 16px; justify-content: center;"></div>
 
         <div class="raw-prompt-footer">
           <button class="cta-btn" id="optimizeBtn" disabled>✦ Optimize prompt</button>
@@ -3238,24 +3236,118 @@
       var turnstileSiteKey = null;
       var mainTurnstileWidgetId = null;
       var feedbackTurnstileId = null;
+      var mainTurnstileReady = false;
+      var mainTurnstileError = null;
+      var turnstileInitScheduled = false;
 
-      function initTurnstile(siteKey) {
-        turnstileSiteKey = siteKey;
-        if (!turnstileSiteKey || !window.turnstile) return;
-        
-        var mainContainer = document.getElementById('main-turnstile-container');
-        if (mainContainer && mainTurnstileWidgetId === null) {
-          mainTurnstileWidgetId = turnstile.render(mainContainer, {
-            sitekey: turnstileSiteKey,
-            theme: 'dark',
-            callback: function (token) {
-              console.log("Main Turnstile verified");
-            }
-          });
+      function isLocalHost() {
+        var h = (location.hostname || '').toLowerCase();
+        return h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h.endsWith('.localhost');
+      }
+
+      function needsTurnstileToken() {
+        return false;
+      }
+
+      function getMainTurnstileToken() {
+        if (!window.turnstile || mainTurnstileWidgetId === null) return '';
+        try {
+          return turnstile.getResponse(mainTurnstileWidgetId) || '';
+        } catch (e) {
+          return '';
         }
       }
 
+      function setTurnstileStatus(message, isError) {
+        var mainContainer = document.getElementById('main-turnstile-container');
+        if (!mainContainer) return;
+        var statusEl = document.getElementById('turnstileStatus');
+        if (!statusEl) {
+          statusEl = document.createElement('div');
+          statusEl.id = 'turnstileStatus';
+          statusEl.style.cssText = 'width:100%;text-align:center;font-size:12px;margin-top:8px;color:var(--muted);';
+          mainContainer.appendChild(statusEl);
+        }
+        statusEl.textContent = message || '';
+        statusEl.style.color = isError ? 'var(--danger, #f87171)' : 'var(--muted)';
+        statusEl.style.display = message ? 'block' : 'none';
+      }
+
+      function renderMainTurnstile() {
+        if (!turnstileSiteKey || !window.turnstile) return;
+        var mainContainer = document.getElementById('main-turnstile-container');
+        if (!mainContainer || mainTurnstileWidgetId !== null) return;
+
+        mainTurnstileReady = false;
+        mainTurnstileError = null;
+        mainTurnstileWidgetId = turnstile.render(mainContainer, {
+          sitekey: turnstileSiteKey,
+          theme: 'dark',
+          callback: function () {
+            mainTurnstileReady = true;
+            mainTurnstileError = null;
+            setTurnstileStatus('');
+          },
+          'error-callback': function (code) {
+            mainTurnstileReady = false;
+            mainTurnstileError = code || 'unknown';
+            setTurnstileStatus(
+              'Captcha failed to load (error ' + mainTurnstileError + '). ' +
+              'Refresh the page, disable blockers, or add your own API key in Settings.',
+              true
+            );
+          },
+          'expired-callback': function () {
+            mainTurnstileReady = false;
+            setTurnstileStatus('Captcha expired — complete it again before optimizing.', true);
+          }
+        });
+      }
+
+      function initTurnstile(siteKey) {
+        // Production site keys reject unauthorized hostnames (incl. localhost).
+        // Local wrangler skips verification server-side, so skip the widget too.
+        if (isLocalHost()) {
+          turnstileSiteKey = null;
+          var localContainer = document.getElementById('main-turnstile-container');
+          if (localContainer) localContainer.style.display = 'none';
+          return;
+        }
+
+        turnstileSiteKey = siteKey;
+        if (!turnstileSiteKey) return;
+
+        function tryRender() {
+          if (window.turnstile) {
+            renderMainTurnstile();
+            return;
+          }
+          // Script is async/defer — retry until api.js is available.
+          if (!turnstileInitScheduled) {
+            turnstileInitScheduled = true;
+            var attempts = 0;
+            var timer = setInterval(function () {
+              attempts += 1;
+              if (window.turnstile) {
+                clearInterval(timer);
+                turnstileInitScheduled = false;
+                renderMainTurnstile();
+              } else if (attempts >= 40) {
+                clearInterval(timer);
+                turnstileInitScheduled = false;
+                setTurnstileStatus(
+                  'Captcha script failed to load. Check network/ad blockers, or use your own API key in Settings.',
+                  true
+                );
+              }
+            }, 250);
+          }
+        }
+        tryRender();
+      }
+
       function resetMainTurnstile() {
+        mainTurnstileReady = false;
         if (window.turnstile && mainTurnstileWidgetId !== null) {
           turnstile.reset(mainTurnstileWidgetId);
         }
@@ -3265,14 +3357,10 @@
         var settings = loadSettings();
         var stored = (settings.provider && settings.provider !== 'hosted') ? (settings.providerKeys[settings.provider] || {}) : {};
         
-        var mainContainer = document.getElementById('main-turnstile-container');
         if (stored.apiKey && settings.provider && settings.provider !== 'hosted') {
           updateEngineChipUI('● ' + settings.provider + ' (' + (stored.model || 'default') + ')', false);
-          if (mainContainer) mainContainer.style.display = 'none';
           return;
         }
-        
-        if (mainContainer) mainContainer.style.display = 'flex';
 
         fetch('/api/optimize-prompt')
           .then(function (res) { return res.json(); })
@@ -4010,6 +4098,17 @@
         var promptText = rawPrompt.value.trim();
         if (!promptText) return;
 
+        var turnstileToken = getMainTurnstileToken();
+        if (needsTurnstileToken() && !turnstileToken) {
+          status = 'idle';
+          setCtaLoading(false);
+          renderOutputBody();
+          emptyStateText.textContent = mainTurnstileError
+            ? ('Captcha error (' + mainTurnstileError + '). Refresh the page or add your own API key in Settings.')
+            : 'Please complete the captcha check below the prompt, then try again.';
+          return;
+        }
+
         track('optimize_run');
 
         resetEmptyText();
@@ -4022,11 +4121,6 @@
           target: state.target,
           techniques: state.techniques.slice()
         };
-
-        var turnstileToken = '';
-        if (window.turnstile && mainTurnstileWidgetId !== null) {
-          turnstileToken = turnstile.getResponse(mainTurnstileWidgetId);
-        }
 
         var payload = {
           prompt: promptText,
@@ -4081,9 +4175,22 @@
           var decoder = new TextDecoder();
           var buf = '';
 
+          var finished = false;
+
           function processChunk() {
             return reader.read().then(function (result) {
-              if (result.done) return;
+              if (result.done) {
+                // Stream closed without a terminal SSE event — surface a real error
+                // instead of leaving the UI stuck on "Optimizing…".
+                if (!finished) {
+                  throw new Error(
+                    accumulated
+                      ? 'Optimization stream ended early. Try again or switch model in Settings.'
+                      : 'No response from the optimizer. Check your API key in Settings or try again.'
+                  );
+                }
+                return;
+              }
               buf += decoder.decode(result.value, { stream: true });
 
               // Parse complete SSE message blocks (delimited by \n\n)
@@ -4101,9 +4208,11 @@
                   if (line.startsWith('data: ')) dataLine = line.slice(6).trim();
                 });
 
-                if (!dataLine) continue;
-                var evt;
-                try { evt = JSON.parse(dataLine); } catch (e) { continue; }
+                if (!dataLine && eventLine !== 'reset') continue;
+                var evt = {};
+                if (dataLine) {
+                  try { evt = JSON.parse(dataLine); } catch (e) { continue; }
+                }
 
                 if (eventLine === 'chunk' && evt.text) {
                   accumulated += evt.text;
@@ -4112,6 +4221,7 @@
                   accumulated = '';
                   rawView.textContent = '';
                 } else if (eventLine === 'done') {
+                  finished = true;
                   status = 'done';
                   setCtaLoading(false);
                   var data = {
@@ -4121,8 +4231,10 @@
                     model: evt.model || ''
                   };
                   handleOptimizeSuccess(promptText, options, data);
+                  try { reader.cancel(); } catch (cancelErr) {}
                   return; // stop reading
                 } else if (eventLine === 'error') {
+                  finished = true;
                   throw new Error((evt && evt.error) || 'Optimization failed.');
                 }
               }

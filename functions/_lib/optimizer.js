@@ -1057,7 +1057,13 @@ async function executeWithFallback(config, systemPrompt, userText, maxTokens, st
         // see. For the shared hosted key, the raw body can contain the site
         // owner's account/org details, so keep the client-facing message generic.
         const detail = config.source === "byo" ? `: ${text.slice(0, 300)}` : "";
-        throw new Error(`Upstream provider error (${resp.status})${detail}`);
+        // Tag invalid-key 400s so the circuit breaker can mute them the same
+        // way as 401/403. Google often returns 400 "API key not valid" rather
+        // than 401; without this, a dead Google key stays "active" and blocks
+        // the rest of the hosted fallback chain.
+        const invalidKey = resp.status === 400 && /api[_ ]key|invalid.?auth|unauthorized|permission/i.test(text);
+        const tag = invalidKey ? " invalid_key" : "";
+        throw new Error(`Upstream provider error (${resp.status})${tag}${detail}`);
       }
 
       const result = await handler(resp, attempt, resetTimeout, controller.signal);
@@ -1070,7 +1076,7 @@ async function executeWithFallback(config, systemPrompt, userText, maxTokens, st
       try {
         const isTimeout = e.name === "AbortError" || /timeout|abort/i.test(e.message || "");
         const isRateLimit = /error \(429\)/i.test(e.message || "");
-        const isAuthError = /error \(401\)|error \(403\)/i.test(e.message || "");
+        const isAuthError = /error \(401\)|error \(403\)|invalid_key/i.test(e.message || "");
         const isServiceUnavailable = /error \(503\)|error \(500\)/i.test(e.message || "");
 
         const keyTag = keyFingerprint(attempt.apiKey);
@@ -1226,8 +1232,28 @@ export async function* iterSseEvents(body, signal) {
   }
 }
 
+// True only for local wrangler (`pages dev`) — production zones never serve
+// under localhost, so this cannot be spoofed against the live deployment.
+function isLocalDevRequest(request) {
+  try {
+    const host = new URL(request.url).hostname.toLowerCase();
+    return host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host.endsWith(".localhost");
+  } catch (e) {
+    return false;
+  }
+}
+
 export async function verifyTurnstileToken(body, request, env) {
   if (String(body.api_key || "").trim()) {
+    return;
+  }
+
+  // Production Turnstile site keys are hostname-bound and reject localhost
+  // (error 110200). Skip captcha on local wrangler so hosted-key testing works
+  // without a separate always-pass key pair. Cloudflare sets request.url to the
+  // actual zone hostname in production, so this path never runs live.
+  if (isLocalDevRequest(request)) {
+    console.warn("Skipping Turnstile validation on local dev host.");
     return;
   }
 

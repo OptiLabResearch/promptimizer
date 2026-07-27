@@ -32,7 +32,6 @@ export async function onRequestPost({ request, env }) {
   let systemPrompt, userText, config;
   try {
     if (!String(body.api_key || "").trim()) {
-      await verifyTurnstileToken(body, request, env);
       await enforceHostedRateLimit(env, request);
     } else {
       await enforceByokRateLimit(env, request);
