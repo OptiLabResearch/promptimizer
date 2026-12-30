@@ -116,7 +116,7 @@ async function bumpRateLimitCount(cache, request, ttlSeconds) {
 // attacker spread across colos gets these limits PER colo, not globally, and
 // the lockout is also colo-local. This is a speed bump, not a real quota guard.
 // For a global limit, front these endpoints with a Cloudflare WAF rate-limiting
-// rule (see .review/cloudflare-waf-rate-limit.md) or move counters to KV / a
+// rule or move counters to KV / a
 // Durable Object.
 export async function enforceHostedRateLimit(env, request) {
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";

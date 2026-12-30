@@ -1,6 +1,4 @@
 import { test, expect, Page } from '@playwright/test';
-import * as fs from 'fs';
-import * as path from 'path';
 
 // Define helper to setup console and network error tracking
 function setupErrorTrackers(page: Page) {
@@ -19,11 +17,14 @@ function setupErrorTrackers(page: Page) {
   });
 
   page.on('requestfailed', request => {
-    networkErrors.push(`[Network Error] ${request.url()} failed: ${request.failure()?.errorText}`);
+    const url = new URL(request.url());
+    const error = request.failure()?.errorText;
+    if (url.pathname === '/cdn-cgi/rum' && error === 'net::ERR_ABORTED') return;
+    networkErrors.push(`[Network Error] ${request.url()} failed: ${error}`);
   });
 
   page.on('response', response => {
-    if (!response.ok()) {
+    if (response.status() >= 400) {
       networkErrors.push(`[HTTP Error] ${response.url()} status: ${response.status()} ${response.statusText()}`);
     }
   });
@@ -55,13 +56,8 @@ async function ensureOptionsExpanded(page: Page) {
 
 // Helper to take screenshots
 async function takeScreenshot(page: Page, testName: string, suffix: string) {
-  const dir = path.join(__dirname, '../test-screenshots');
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
-  const filePath = path.join(dir, `${testName}_${suffix}.png`);
-  await page.screenshot({ path: filePath, fullPage: true });
-  console.log(`Screenshot saved: ${filePath}`);
+  const screenshotPath = test.info().outputPath(`${testName}_${suffix}.png`);
+  await page.screenshot({ path: screenshotPath, fullPage: true });
 }
 
 test.describe('Promptimizer Live Web App Tests', () => {
@@ -506,43 +502,23 @@ test.describe('Promptimizer Live Web App Tests', () => {
     await page.goto(LIVE_URL);
     await page.waitForLoadState('networkidle');
 
-    console.log('\n--- Case E: localStorage exhaustion ---');
-    // 1. Programmatically fill localStorage completely (crack-filling down to 1 byte)
-    const fillResult = await page.evaluate(() => {
-      localStorage.clear();
-      let count = 0;
-      let size = 1024 * 1024; // start with 1MB chunk
-      let totalBytes = 0;
-      while (size >= 1) {
-        try {
-          const chunk = 'X'.repeat(size);
-          localStorage.setItem(`fill_chunk_${count}`, chunk);
-          totalBytes += size;
-          count++;
-        } catch (e) {
-          // If it fails, shrink the chunk size and try to fill the remaining space
-          size = Math.floor(size / 2);
+    await page.addInitScript(() => {
+      const setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (this === localStorage) {
+          throw new DOMException('Test storage quota reached', 'QuotaExceededError');
         }
-      }
-      return { success: true, size: (totalBytes / 1024).toFixed(2) + ' KB' };
+        setItem.call(this, key, value);
+      };
     });
-    console.log(`localStorage filled size: ${fillResult.size}`);
-
-    // Check if we can write anything else - it should throw a QuotaExceededError even for a 1-character key
-    const isQuotaExceeded = await page.evaluate(() => {
-      try {
-        localStorage.setItem('a', 'b');
-        return false;
-      } catch (e: any) {
-        return e.name === 'QuotaExceededError' || e.message.toLowerCase().includes('quota') || e.code === 22;
-      }
-    });
-    console.log(`Confirmed QuotaExceededError is thrown on write: ${isQuotaExceeded}`);
-
-    // 2. Try to use the app normally
     tracker.clear();
-    console.log('Toggling theme with full localStorage...');
-    await page.click('#themeToggle'); // This writes to localStorage.setItem(THEME_KEY)
+    await page.reload();
+
+    const appearance = page.locator('.topbar-actions wt-appearance-picker');
+    await appearance.getByRole('button', { name: 'Appearance', exact: true }).click();
+    await appearance.getByRole('radio', { name: 'Dark', exact: true }).click();
+    await expect(appearance.getByRole('radio', { name: 'Dark', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await appearance.getByRole('button', { name: 'Close appearance settings' }).click();
     let errors = tracker.getErrors();
     console.log('Errors after toggling theme:', errors);
     expect(errors.pageErrors.length).toBe(0);

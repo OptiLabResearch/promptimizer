@@ -2,51 +2,27 @@
 
 **Effective Date:** July 7, 2026
 
-Promptimizer is designed with a strict privacy-first architecture. This Privacy Policy details how we handle user data, API keys, and third-party integrations (including Cloudflare Turnstile).
+This policy describes the data Promptimizer handles when you use the editor, voice dictation, or feedback.
 
----
+## 1. Browser storage
 
-## 1. Core Architecture & Data Control
+The app saves preferences, personal API keys, prompt history, saved library items, and Test Bench choices in browser storage. Personal API keys are saved in plaintext. Clear this site's browser data to remove the locally saved information.
 
-Promptimizer is a client-side heavy application.
-* **Local Storage:** All user configurations, API keys, prompt histories, and saved library items are stored directly within your web browser's local storage (`localStorage`). This data is sandboxed to your browser and is never stored on our servers.
-* **No Database:** We do not operate a backend database to store user credentials, keys, or prompt content.
+## 2. Model and audio requests
 
----
+Cloudflare Pages Functions forward the data required for each model request to the selected provider or custom endpoint. Depending on the action, that data can include prompt text, test inputs, images, and your personal API key. Shared keys are loaded from Cloudflare Pages secrets. The provider's own terms and privacy policy apply to data it receives.
 
-## 2. API Key & Prompt Transmission
+Voice dictation can use browser speech recognition. Your browser may use a remote speech service. When dictation uses the Whisper fallback, the app sends the audio clip to a Pages Function, which forwards it to Groq for transcription.
 
-When you optimize or critique a prompt:
-1. **Stateless Proxying:** The application transmits the API key and prompt text via our Cloudflare Pages Functions to act as a stateless proxy to the designated AI provider (e.g., OpenAI, Anthropic, Google, OpenRouter, or NVIDIA NIM).
-2. **No Data Logging:** The Cloudflare Pages Functions do not log, cache, or store your API keys or prompt contents. The data is processed in-memory and passed directly to the AI provider.
-3. **Direct Transit (Alternative):** If you configure a custom Base URL in the settings, your browser may send requests directly to that endpoint (subject to the CORS configuration of that endpoint).
+## 3. Usage analytics
 
----
+The app sends usage events to Cloudflare Analytics Engine. An event contains its name, a random browser identifier, a random session identifier, and, for the paste-to-copy event, the elapsed time. The app's usage events omit prompt text and API keys. The browser identifier is stored in local storage and the session identifier in session storage.
 
-## 3. Third-Party Services & Integrations
+The hosted site also uses Cloudflare Web Analytics to measure page performance, including page load timing. See [Cloudflare Web Analytics data collection](https://developers.cloudflare.com/web-analytics/data-metrics/data-origin-and-collection/).
 
-### AI Model Providers
-Your prompts, variables, and API keys are sent to the AI provider you select (e.g., OpenAI, Anthropic, Google AI Studio, OpenRouter, or NVIDIA). The handling of that data is governed by the respective privacy policies and terms of service of those providers.
+## 4. Feedback
 
-### Cloudflare Turnstile (Security & Anti-Abuse)
-To protect our platform against automated abuse, spam, and denial-of-service attacks, we use **Cloudflare Turnstile** in **Invisible Mode** (silently validating requests without active visual challenges).
-
-As a condition of using Turnstile's invisible verification mode, we must reference and incorporate Cloudflare's disclosures:
-* Turnstile collects and processes telemetry, browser characteristics, and user interaction data to verify that visitor requests are legitimate.
-* This processing is governed by the [Cloudflare Turnstile Privacy Addendum](https://www.cloudflare.com/privacypolicy/) and the main [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/).
-* No personal identification information is collected by this application through Turnstile.
-
----
-
-## 4. User Choices & Control
-
-You have full control over your data:
-* **Clear Data:** You can delete all stored API keys, history, and preferences at any time by:
-  1. Clicking "Clear Saved Keys" or similar reset options in the API Settings panel.
-  2. Clearing your browser's site data/cache for this origin.
-* **Hosted Keys vs. Bring Your Own Key:** If you choose not to enter a personal API key, you may use shared hosted keys (if available), which keeps all API authentication secret server-side.
-
----
+When you submit feedback, the app sends your message, any email address you entered, and the available Cloudflare Turnstile verification token to Formspree. Cloudflare Turnstile processes browser and interaction data as part of verification. See the [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/) and the [Formspree Privacy Policy](https://formspree.io/legal/privacy-policy/).
 
 ## 5. Contact & Open Source
 

@@ -7,7 +7,8 @@ token design brief.
 ## Credentials and Environment
 
 Cloudflare Wrangler's local secrets file is the repo-root `.dev.vars`; it is
-ignored by git. Use environment variables; never open, print, copy, or commit
+ignored by git along with environment-specific variants. Use environment
+variables and never open, print, copy, or commit
 the credential file.
 
 The project uses:
@@ -32,7 +33,7 @@ file.
 - `npm test` — runs unit tests via `run-tests.js` (`tests/unit.js`).
 - `npm run eval` — offline Engine v2 corpus checks. See `docs/methodology.md` for optional local Ollama experiments.
 - `npx playwright test tests/engine.spec.ts` — isolated mobile and desktop workflow tests with mocked endpoints.
-- `tests/functional.spec.ts` — live-site Playwright browser test suite (requires `npm install`; run with `npx playwright test`).
-- `npm run deploy` — deploys `public/` and `functions/` to Cloudflare Pages (`wrangler pages deploy public`) for an explicitly requested deployment.
+- `npx playwright test tests/functional.spec.ts` — browser suite against the production site.
+- `npm run deploy -- --project-name=promptimizer --branch=master` — deploys `public/` and `functions/` to production when explicitly requested.
 
 Never put deployment tokens in source files or command output.

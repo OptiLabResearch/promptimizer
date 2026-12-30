@@ -60,6 +60,15 @@ for (const width of [375, 1280]) {
     await page.locator('#optimizeBtn').click();
     await expect(page.locator('#engineFeedback')).toContainText('Deep review kept');
     expect(calls.at(-1)).toMatchObject({depth:'deep'});
+    if (width <= 900) await page.getByRole('button', { name: 'Open menu' }).click();
+    const picker = page.locator(width <= 900 ? '.mobile-menu-appearance wt-appearance-picker' : '.topbar-actions wt-appearance-picker');
+    await picker.getByRole('button', { name: 'Appearance', exact: true }).click();
+    const darkMode = picker.getByRole('radio', { name: 'Dark', exact: true });
+    await darkMode.click();
+    await expect(darkMode).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('html')).toHaveAttribute('data-resolved-mode', 'dark');
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('promptimizer:preferences') || '{}').mode)).toBe('dark');
+    await picker.getByRole('button', { name: 'Close appearance settings' }).click();
     expect(errors).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });

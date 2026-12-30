@@ -1,21 +1,21 @@
-# Promptimizer Engine v2
+# STATUS.md
 
 ## State
-- Local working tree on master. No deployment, commit or push.
-- Adaptive rewriting, agent and persistent-instruction profiles, optional health feedback, constrained review and refinement.
-- Provider-aware schemas, validated responses, single-model Test Bench with ties and truncation notices.
-- Added 100 synthetic cases, v1 fixture, local Ollama experiments and isolated browser coverage.
+- Promptimizer Engine v2 is live at https://promptimizer.optiqo.dev/.
+- Cloudflare Pages production deployment: https://07ce2d6a.prompt-optimizer-5wr.pages.dev.
+- The deployment includes local documentation, metadata and appearance-picker fixes. Repository edits are in the local working tree.
 
 ## In Progress
-- Implementation complete. One local translation comparison with qwen2.5:3b-instruct tied on the final run. This is a smoke test only.
+- None. The repository hygiene fixes and production verification are complete.
 
 ## Next Action
-- Run a broader evaluation before claiming quality gains. Review human judgments alongside model scores.
-- Verify installed providers with real credentials before release.
+- Run a representative, human-reviewed provider evaluation before claiming comparative model quality gains.
 
 ## Key Files
-- functions/_lib/engine.js, functions/_lib/optimizer.js, functions/api/optimize-prompt*
-- public/index.html, docs/methodology.md, tests/evals/, tests/engine.spec.ts
+- README.md, docs/DESIGN.md, docs/faq_security.md, docs/privacy_policy.md, docs/recommended_models.md
+- public/index.html, functions/_lib/engine.js, functions/_lib/optimizer.js
+- tests/engine.spec.ts, tests/functional.spec.ts, docs/methodology.md
 
 ## Blockers
-- None for local implementation. Hosted integrations and the full live corpus remain unverified.
+- None for this release. Passed 21 unit tests, 100 offline case checks, 2 isolated browser tests, and 6 production browser tests.
+- Verified hosted optimization and unauthenticated stats rejection in production. Other providers and the live evaluation corpus remain unverified.

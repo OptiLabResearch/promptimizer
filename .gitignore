@@ -1,6 +1,8 @@
 node_modules/
 .wrangler/
 .dev.vars
+.dev.vars.*
+!.dev.vars.example
 .env
 .env.*
 !.env.example
@@ -8,4 +10,5 @@ node_modules/
 archive/
 .review/
 test-results/
+playwright-report/
 test-screenshots/

@@ -17,7 +17,7 @@
 ## Typography, Spacing & Breakpoints
 - **Fonts:** `Instrument Sans` (UI) and `JetBrains Mono` (code/diff/counters) with system fallbacks (`var(--wt-font-sans)`, `var(--wt-font-mono)`).
 - **Controls:** Single-row topbar with brand mark, engine status chip, Guide/Library/History/API buttons, and `<wt-appearance-picker show-label namespace="promptimizer">`.
-- **Mobile (`<= 900px` / `<= 375px`):** Collapses topbar actions into the hamburger menu drawer (`.mobile-menu-drawer`) containing navigation links and an embedded `<wt-appearance-picker show-label namespace="promptimizer">`.
+- **Mobile (`<= 900px` / `<= 375px`):** Collapses topbar actions into the hamburger menu drawer (`.mobile-menu-drawer`). Its `<wt-appearance-picker show-label>` reuses the controller already initialized by the topbar picker.
 
 ## Accessibility & States
 - Visible `:focus-visible` outline (`2px solid var(--accent)`).

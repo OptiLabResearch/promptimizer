@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Promptimizer - Perfect AI Prompts in Seconds</title>
+<meta name="color-scheme" content="light dark">
+<title>Promptimizer – AI Prompt Editor and Test Bench</title>
 <meta name="description" content="Improve prompts for chat, coding, research and AI agents. Check missing context, refine instructions and compare results with Promptimizer Engine v2.">
-<meta name="keywords" content="prompt engineering, promptimizer, AI prompt generator, ChatGPT prompts, Claude prompts, prompt builder, optimize prompts, prompt structure">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://promptimizer.optiqo.dev/">
 
@@ -16,16 +16,16 @@
 <!-- Open Graph / Facebook -->
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://promptimizer.optiqo.dev/">
-<meta property="og:title" content="Promptimizer - Perfect AI Prompts in Seconds">
+<meta property="og:title" content="Promptimizer – AI Prompt Editor and Test Bench">
 <meta property="og:description" content="Improve prompts for chat, coding, research and AI agents. Check missing context, refine instructions and compare results with Promptimizer Engine v2.">
 <meta property="og:image" content="https://promptimizer.optiqo.dev/og-image.png">
-<meta property="og:image:alt" content="Promptimizer - A clean, professional web application interface for structuring and optimizing AI prompts.">
+<meta property="og:image:alt" content="Promptimizer - Prompt editor and structured result shown side by side">
 <meta property="og:site_name" content="Promptimizer">
 
 <!-- Twitter -->
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:url" content="https://promptimizer.optiqo.dev/">
-<meta name="twitter:title" content="Promptimizer - Perfect AI Prompts in Seconds">
+<meta name="twitter:title" content="Promptimizer – AI Prompt Editor and Test Bench">
 <meta name="twitter:description" content="Improve prompts for chat, coding, research and AI agents. Check missing context, refine instructions and compare results with Promptimizer Engine v2.">
 <meta name="twitter:image" content="https://promptimizer.optiqo.dev/og-image.png">
 
@@ -36,7 +36,7 @@
   "@type": "WebApplication",
   "name": "Promptimizer",
   "url": "https://promptimizer.optiqo.dev/",
-  "description": "Optimize raw, unstructured prompts into highly reliable, model-tailored instruction sets for ChatGPT, Claude, Gemini, and more.",
+  "description": "Edit prompts for chat, coding, research, and AI agents. Flag missing context, refine instructions, and compare model responses.",
   "applicationCategory": "UtilityApplication",
   "operatingSystem": "All",
   "browserRequirements": "Requires JavaScript. Requires HTML5.",
@@ -2627,42 +2627,10 @@
             <p>Deep reviews the draft with the same options and attachment. If review fails, you keep the first draft.</p>
           </div>
           <div class="guide-tab-content" id="guideTab_models" style="display: none;">
-            <h1>Recommended Models &amp; Providers</h1>
-            <p>Prompt optimization is a translation and formatting task rather than a knowledge or deep logic task. The best models for this job are those that excel at strict instruction-following (IFEval benchmarks) and respond quickly.</p>
-
-            <h2>Recommended Tiers</h2>
-
-            <h3>1. Standard Tier (Best Value &amp; Sweet Spot)</h3>
-            <p>Standard models offer the best balance of instruction-following capability, speed, and cost. For 90% of tasks, these models will produce rewrites on par with premium offerings.</p>
-            <ul>
-              <li><strong>MiniMax-M3</strong> (NVIDIA NIM or OpenRouter) - <em>Top overall instruction-following benchmark performer.</em></li>
-              <li><strong>Nemotron 3 Ultra</strong> (NVIDIA NIM) - <em>Extremely fast and highly compliant.</em></li>
-              <li><strong>GPT-5.4 Mini</strong> (OpenAI) - <em>The recommended choice if you bring an OpenAI API key.</em></li>
-            </ul>
-
-            <h3>2. Premium Tier (Maximum Capability)</h3>
-            <p>Premium models are suitable when your input prompt is extremely messy, vague, or complex, requiring strong reasoning to infer your original intent.</p>
-            <ul>
-              <li><strong>Qwen3.7 Max</strong> (Alibaba direct or OpenRouter) - <em>Outstanding compliance and context understanding.</em></li>
-              <li><strong>Gemini 3.5 Flash (High)</strong> (Google AI Studio) - <em>Very responsive with excellent structural formatting.</em></li>
-              <li><strong>GPT-5.5 Medium</strong> (OpenAI) - <em>Strong performance; higher reasoning profiles are too slow for prompt editing.</em></li>
-            </ul>
-
-            <h3>3. Cheap Tier (High Volume &amp; Low Cost)</h3>
-            <p>If you are optimizing thousands of prompts or on a tight budget:</p>
-            <ul>
-              <li><strong>DeepSeek V4 Flash</strong> - <em>Near-premium formatting at a fraction of the cost.</em></li>
-              <li><strong>Gemini 3.1 Flash-Lite</strong> - <em>Ultra-fast responses with clean sectioning.</em></li>
-              <li><strong>GPT-5.4 Nano</strong> - <em>Efficient and lightweight OpenAI model.</em></li>
-            </ul>
-
-            <h2>API Providers Supported</h2>
-            <ul>
-              <li><strong>OpenRouter:</strong> A single hub providing access to Qwen, DeepSeek, Gemini, and Llama models. Supports a variety of free-tier models.</li>
-              <li><strong>NVIDIA NIM:</strong> Offers excellent speed and free-tier API endpoints for many open weights models like Nemotron and DeepSeek.</li>
-              <li><strong>Google AI Studio:</strong> Fast, smart, and often has generous free rate limits for Gemini 3.5/3.1 models.</li>
-              <li><strong>OpenAI / Anthropic:</strong> Directly configure your sk- keys for official GPT or Claude models.</li>
-            </ul>
+            <h1>Choosing a Model and Provider</h1>
+            <p><strong>Optimize for</strong> sets the destination for the finished prompt. <strong>API settings</strong> controls which provider and model edits it. <strong>Test Bench</strong> runs both versions with the same model.</p>
+            <p>To start with shared access, select <strong>Use shared hosted key (if available)</strong> and <strong>Auto fallback</strong>. To use your own OpenAI-compatible endpoint, choose <strong>Custom (OpenAI-compatible)</strong> and supply its base URL, key, and model ID.</p>
+            <p>Check whether the chosen model preserves your requirements, examples, variables, and exclusions. Compare candidates on representative prompts before committing to one.</p>
           </div>
           <div class="guide-tab-content" id="guideTab_manual" style="display: none;">
             <h1>App Manual: Controls &amp; Features</h1>
@@ -2707,76 +2675,34 @@
             <h2>Frequently Asked Questions</h2>
 
             <h3>How is my API key stored and handled?</h3>
-            <p>Your API keys are stored only in your browser's local storage (<code>localStorage</code>). They are sent directly from your browser to the LLM provider (or via the lightweight Cloudflare Pages API functions when calling endpoints). We <strong>never</strong> store, log, or share your API keys.</p>
+            <p>Promptimizer saves your key in plaintext in browser <code>localStorage</code>. Each model request sends it in the request body to a Cloudflare Pages Function, which forwards it to the selected provider or custom endpoint.</p>
 
             <h3>Can I use the app without bringing my own key?</h3>
-            <p>Yes. If the site administrator has configured shared hosted keys, you can select the "Use shared hosted key" option in API Settings. Note that shared keys are rate-limited and subject to daily caps. For production usage or complex prompts, bringing your own key is highly recommended.</p>
+            <p>Choose <strong>Use shared hosted key (if available)</strong> in API settings. Shared keys have request limits, and providers can impose their own usage caps.</p>
 
-            <h3>How do variables / placeholders work?</h3>
-            <p>If your raw prompt contains variables like <code>{{data}}</code> or bracketed placeholders like <code>[INSERT QUERY]</code>, the optimizer will detect them and render them as interactive tags. The UI allows you to input values into a form to compile the final prompt instantly.</p>
+            <h3>How do variables and placeholders work?</h3>
+            <p>Placeholders such as <code>{{data}}</code> and <code>[INSERT QUERY]</code> can appear as fields. Enter values to preview the compiled prompt.</p>
 
-            <hr style="margin: 20px 0; border: 0; border-top: 1px solid var(--border);">
-
-            <h2>Security Threat Model &amp; BYO Key Security</h2>
-            <p><strong>1. Client-Side Encryption &amp; Storage</strong><br>Your API keys are stored in <code>localStorage</code> in plaintext. Because they remain sandboxed within the origin domain of this application, they are inaccessible to other websites.</p>
-
-            <p><strong>2. Direct Transit</strong><br>When an optimization request is sent:
-            <ul>
-              <li>If a custom Base URL is set, the request may bypass our Cloudflare Pages Function and make a direct request to your endpoint (depending on your CORS settings).</li>
-              <li>If standard routing is used, our Cloudflare Pages Function receives the key in the request headers and acts as a pure, stateless proxy forwarding the request directly to the provider (OpenAI, Anthropic, OpenRouter, or NVIDIA).</li>
-              <li>The Pages Function does <strong>not</strong> write keys to persistent storage, database, or console logs.</li>
-            </ul>
-            </p>
-
-            <p><strong>3. Shared Hosted Keys Option</strong><br>When utilizing the shared hosted keys provided by the application administrator:
-            <ul>
-              <li>The keys are kept strictly as encrypted secrets within Cloudflare Pages environment variables.</li>
-              <li>These keys are never exposed to the client browser. The client browser only specifies the provider name, and the server function injects the secret server-side before calling the LLM provider.</li>
-            </ul>
-            </p>
           </div>
           <div class="guide-tab-content" id="guideTab_privacy" style="display: none;">
             <h1>Privacy Policy</h1>
             <p><strong>Effective Date:</strong> July 7, 2026</p>
-            <p>Promptimizer is designed with a strict privacy-first architecture. This Privacy Policy details how we handle user data, API keys, and third-party integrations (including Cloudflare Turnstile).</p>
+            <h2>Browser storage</h2>
+            <p>The app saves preferences, personal API keys, prompt history, saved library items, and Test Bench choices in browser storage. Personal API keys are saved in plaintext. Clear this site's browser data to remove locally saved information.</p>
 
-            <h2>1. Core Architecture &amp; Data Control</h2>
-            <p>Promptimizer is a client-side heavy application.</p>
-            <ul>
-              <li><strong>Local Storage:</strong> All user configurations, API keys, prompt histories, and saved library items are stored directly within your web browser's local storage (<code>localStorage</code>). This data is sandboxed to your browser and is never stored on our servers.</li>
-              <li><strong>No Database:</strong> We do not operate a backend database to store user credentials, keys, or prompt content.</li>
-            </ul>
+            <h2>Model and audio requests</h2>
+            <p>Cloudflare Pages Functions forward the data a model request needs to the selected provider or custom endpoint. This can include prompt text, test inputs, images, and your personal API key. Shared keys are loaded from Cloudflare Pages secrets. The provider's terms and privacy policy apply to data it receives.</p>
+            <p>Browser dictation may use a remote speech service. The Whisper fallback sends audio through a Pages Function to Groq.</p>
 
-            <h2>2. API Key &amp; Prompt Transmission</h2>
-            <p>When you optimize or critique a prompt:</p>
-            <ol>
-              <li><strong>Stateless Proxying:</strong> The application transmits the API key and prompt text via our Cloudflare Pages Functions to act as a stateless proxy to the designated AI provider (e.g., OpenAI, Anthropic, Google, OpenRouter, or NVIDIA NIM).</li>
-              <li><strong>No Data Logging:</strong> The Cloudflare Pages Functions do not log, cache, or store your API keys or prompt contents. The data is processed in-memory and passed directly to the AI provider.</li>
-              <li><strong>Direct Transit:</strong> If you configure a custom Base URL in the settings, your browser may send requests directly to that endpoint (subject to the CORS configuration of that endpoint).</li>
-            </ol>
+            <h2>Usage analytics</h2>
+            <p>The app sends event names, random browser and session identifiers, and paste-to-copy timing to Cloudflare Analytics Engine. The app's usage events omit prompt text and API keys. The browser identifier is stored in local storage and the session identifier in session storage.</p>
 
-            <h2>3. Third-Party Services &amp; Integrations</h2>
-            <h3>AI Model Providers</h3>
-            <p>Your prompts, variables, and API keys are sent to the AI provider you select (e.g., OpenAI, Anthropic, Google AI Studio, OpenRouter, or NVIDIA). The handling of that data is governed by the respective privacy policies and terms of service of those providers.</p>
+            <p>The hosted site also uses Cloudflare Web Analytics to measure page performance, including page load timing. See <a href="https://developers.cloudflare.com/web-analytics/data-metrics/data-origin-and-collection/">Cloudflare Web Analytics data collection</a>.</p>
 
-            <h3>Cloudflare Turnstile (Security &amp; Anti-Abuse)</h3>
-            <p>To protect our platform against automated abuse, spam, and denial-of-service attacks, we use <strong>Cloudflare Turnstile</strong> in <strong>Invisible Mode</strong> (silently validating requests without active visual challenges).</p>
-            <p>As a condition of using Turnstile's invisible verification mode, we reference and incorporate Cloudflare's disclosures:</p>
-            <ul>
-              <li>Turnstile collects and processes telemetry, browser characteristics, and user interaction data to verify that visitor requests are legitimate.</li>
-              <li>This processing is governed by the <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer" style="color: var(--accent); text-decoration: underline;">Cloudflare Turnstile Privacy Addendum</a> and the main <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer" style="color: var(--accent); text-decoration: underline;">Cloudflare Privacy Policy</a>.</li>
-              <li>No personal identification information is collected by this application through Turnstile.</li>
-            </ul>
+            <h2>Feedback</h2>
+            <p>Submitting feedback sends the message, any email address you entered, and the available Cloudflare Turnstile verification token to Formspree. Turnstile processes browser and interaction data as part of verification. See the <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare Privacy Policy</a> and the <a href="https://formspree.io/legal/privacy-policy/">Formspree Privacy Policy</a>.</p>
 
-            <h2>4. User Choices &amp; Control</h2>
-            <p>You have full control over your data:</p>
-            <ul>
-              <li><strong>Clear Data:</strong> You can delete all stored API keys, history, and preferences at any time by clicking "Clear Saved Keys" or similar reset options in the API Settings panel, or by clearing your browser's site data/cache for this origin.</li>
-              <li><strong>Hosted Keys vs. Bring Your Own Key:</strong> If you choose not to enter a personal API key, you may use shared hosted keys (if available), which keeps all API authentication secret server-side.</li>
-            </ul>
-
-            <h2>5. Contact &amp; Open Source</h2>
-            <p>Promptimizer is an open-source project. You can inspect the source code, trace data flows, or file issues directly on our <a href="https://github.com/OptiLabResearch/promptimizer" target="_blank" rel="noopener noreferrer" style="color: var(--accent); text-decoration: underline;">GitHub Repository</a>.</p>
+            <p>Read the source or file a report in the <a href="https://github.com/OptiLabResearch/promptimizer">Promptimizer repository</a>.</p>
           </div>
         </div>
       </div>
@@ -2805,7 +2731,8 @@
         <button class="mobile-menu-item" id="mobileHistoryBtn">↺ History</button>
         <button class="mobile-menu-item" id="mobileApiBtn">⚙ API Settings</button>
         <div class="mobile-menu-appearance">
-          <wt-appearance-picker show-label namespace="promptimizer"></wt-appearance-picker>
+          <!-- Reuse the appearance controller initialized by the topbar picker. -->
+          <wt-appearance-picker show-label></wt-appearance-picker>
         </div>
         <button class="mobile-menu-item" id="mobilePrivacyBtn">🔒 Privacy Policy</button>
         <hr class="mobile-menu-divider">
