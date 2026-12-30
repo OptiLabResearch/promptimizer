@@ -83,10 +83,17 @@ If you want visitors to be able to use the tool without entering their own key, 
 
 ```
 public/index.html                           The single-page frontend application (vanilla HTML/CSS/JS)
+public/vendor/                              Vendored web-themes v1.0.1 assets
 functions/api/optimize-prompt.js            POST — one-shot optimize/refine/critique endpoint
 functions/api/optimize-prompt/stream.js     POST — SSE streamed optimize endpoint
 functions/api/optimize-prompt/test.js       POST — test run comparison endpoint
+functions/api/transcribe.js                 POST — Groq Whisper audio transcription fallback
+functions/api/event.js                      POST — anonymous Analytics Engine event ingestion
+functions/api/stats.js                      GET — token-gated analytics dashboard (STATS_TOKEN)
 functions/_lib/optimizer.js                 Shared prompt-building & LLM provider execution logic
+docs/                                       User manual, methodology, model guide, FAQ/security, privacy policy, and DESIGN.md
+tests/unit.js                               Unit tests (run via `npm test`)
+tests/functional.spec.ts                    Playwright browser tests (run via `npx playwright test`)
 ```
 
 ---
@@ -103,4 +110,8 @@ We welcome contributions to Promptimizer! Here are some ways you can help:
 Ensure all unit tests pass before submitting a PR:
 ```bash
 npm test
+```
+For browser end-to-end checks after installing dependencies (`npm install`):
+```bash
+npx playwright test
 ```

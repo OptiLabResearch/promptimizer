@@ -1,26 +1,26 @@
 # STATUS — Promptimizer
 
 ## State
-- Branch: `optilab/full-pass-20261230` (worktree `/srv/projects/shared/promptimizer-optilab`, base `d36e6e5`).
-- Live checkout `/srv/projects/shared/archive/promptimizer` untouched (preserves uncommitted `AGENTS.md` and `WORKFLOW.md`).
-- OptiLab pass Stages 0–9 completed. Root MIT `LICENSE` added; preparing approved push to `origin/master` and Cloudflare Pages deploy (`promptimizer`).
-- Verification: `npm test` **19/19 pass** (no module warning), `node --check` pass on 6 Functions files + 2 vendored `web-themes` JS files, 0 missing `rel="noopener noreferrer"`, 0 stale `prompt-optimizer` refs.
+- Branch: `master` synced with `origin/master` (fast-forwarded past `def8ec6`–`81ad7bf`).
+- Hygiene fixes applied: updated `AGENTS.md` (removed stale `/root/` and worktree paths, clarified `npm test` vs Playwright E2E), expanded `README.md` project layout and test notes, and aligned ignored `.agents/AGENTS.md` with `promptimizer.optiqo.dev`.
+- Already fixed on `origin/master`: root MIT `LICENSE`, `docs/privacy_policy.md` & `public/index.html` repo URL (`promptimizer`), `web-themes` v1.0.1, `docs/DESIGN.md`, lazy circuit breaker, and `/api/transcribe`.
+- Verification: `npm test` **19/19 pass**.
 
 ## In Progress
-- None (all autonomous local Stages 0–9 complete; awaiting owner approval for push/deploy).
+- Committing docs/hygiene updates, pushing to `origin/master`, and deploying to Cloudflare Pages (`promptimizer`).
 
 ## Next Action
-1. Run `npm install` in the replay worktree (or live checkout after merge) and run a Playwright check confirming `<wt-appearance-picker>` switches themes/modes and persists across reload on desktop and mobile.
-2. Add root `LICENSE` (e.g. MIT) if publishing publicly.
-3. With explicit approval, merge/push to `OptiLabResearch/promptimizer` and run `npm run deploy` (Cloudflare Pages project `promptimizer`). Verify `STATS_TOKEN` secret is set.
+1. Confirm live deployment at `https://promptimizer.optiqo.dev/`.
+2. Optional: install dependencies (`npm install`) and run `npx playwright test` for browser E2E checks.
+3. Optional: remove unused `verifyTurnstileToken` imports in `functions/api/optimize-prompt*.js` and confirm whether Turnstile disclosure should note feedback-only scope.
 
 ## Key Files
-- `public/index.html` — integrated `web-themes` v1.0.1 (`<wt-appearance-picker>` in header + mobile drawer, `--wt-*` tokens, `data-resolved-mode="dark"`), fixed stale GitHub link and 7 `rel="noopener noreferrer"`.
-- `public/vendor/` — vendored `web-themes-init.js`, `web-themes.min.css`, `web-themes-element.js`.
-- `docs/DESIGN.md` — concise design brief for `web-themes` namespace `promptimizer`.
-- `docs/privacy_policy.md` — updated GitHub repo URL to `promptimizer`.
-- `package.json` — added `"type": "module"`.
-- `AGENTS.md` — updated repo path notes and linked `docs/DESIGN.md`.
+- `AGENTS.md` — canonical project, credential, test, and deployment guidelines.
+- `README.md` — entry guide with full project layout and test commands.
+- `LICENSE` — MIT license (present from `552b8cd`).
+- `docs/DESIGN.md` — `web-themes` design brief.
+- `public/index.html` — single-page app with `web-themes` v1.0.1 and Turnstile feedback widget.
+- `functions/api/transcribe.js` — Groq Whisper audio transcription fallback.
 
 ## Blockers
-- Playwright JS runner not installed in replay worktree (`node_modules` absent); browser E2E not re-run.
+- `node_modules` absent in this checkout (unit tests pass via Node; Playwright E2E not re-run).
