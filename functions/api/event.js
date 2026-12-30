@@ -13,8 +13,18 @@ export async function onRequestPost({ request, env }) {
     }
   }
 
+  let body;
   try {
-    const body = await request.json();
+    body = await request.json();
+  } catch {
+    return json({ ok: false, error: "Invalid JSON body" }, 400);
+  }
+
+  if (!body || typeof body !== "object") {
+    return json({ ok: false, error: "Invalid request body" }, 400);
+  }
+
+  try {
     const { event, sessionId, visitorId, pasteToCopyTime } = body;
 
     if (!event) {
@@ -37,7 +47,8 @@ export async function onRequestPost({ request, env }) {
 
     return json({ ok: true });
   } catch (err) {
-    return json({ ok: false, error: err.message }, 500);
+    console.error("Event ingestion failed:", err && err.message ? err.message : err);
+    return json({ ok: false, error: "Internal server error" }, 500);
   }
 }
 

@@ -1,26 +1,29 @@
 # STATUS — Promptimizer
 
 ## State
-- Branch: `master` synced with `origin/master` (fast-forwarded past `def8ec6`–`81ad7bf`).
-- Hygiene fixes applied: updated `AGENTS.md` (removed stale `/root/` and worktree paths, clarified `npm test` vs Playwright E2E), expanded `README.md` project layout and test notes, and aligned ignored `.agents/AGENTS.md` with `promptimizer.optiqo.dev`.
-- Already fixed on `origin/master`: root MIT `LICENSE`, `docs/privacy_policy.md` & `public/index.html` repo URL (`promptimizer`), `web-themes` v1.0.1, `docs/DESIGN.md`, lazy circuit breaker, and `/api/transcribe`.
-- Verification: `npm test` **19/19 pass**.
+- Branch: `master` synced with `origin/master` (deployed previously at `7d8e1a7`, now updating with quality-audit fixes).
+- Quality audit fixes applied:
+  - `functions/api/event.js`: validate JSON body (400 on invalid/non-object), stop leaking raw `err.message` on 500.
+  - `functions/api/stats.js`: add `X-Robots-Tag: noindex, nofollow` and `Cache-Control: no-store` on all HTML/JSON responses.
+  - `functions/api/optimize-prompt{,/stream,/test}.js`: remove unused `verifyTurnstileToken` imports.
+  - `public/index.html`: add `alt="Uploaded image preview"` on `#imagePreviewThumb` (`images_without_alt`: 1 → 0).
+  - `public/robots.txt`: add `Disallow: /api/`.
+  - `public/sitemap.xml`: refresh `lastmod` to `2026-12-30`.
+  - `wrangler.toml` & `.dev.vars.example`: fix stale `STATS_TOKEN` comment (actually fails closed with HTTP 401).
 
 ## In Progress
-- Committing docs/hygiene updates, pushing to `origin/master`, and deploying to Cloudflare Pages (`promptimizer`).
+- Re-running checks, committing, pushing to `origin/master`, and deploying to Cloudflare Pages.
 
 ## Next Action
-1. Confirm live deployment at `https://promptimizer.optiqo.dev/`.
-2. Optional: install dependencies (`npm install`) and run `npx playwright test` for browser E2E checks.
-3. Optional: remove unused `verifyTurnstileToken` imports in `functions/api/optimize-prompt*.js` and confirm whether Turnstile disclosure should note feedback-only scope.
+1. Confirm live site at `https://promptimizer.optiqo.dev/`.
+2. Optional: install `node_modules` and run `npx playwright test` for runtime browser/privacy verification.
+3. Optional: add SRI or self-host `tesseract.js`, and review Google Fonts vs self-hosted WOFF2 if strict zero-third-party-font policy is desired.
 
 ## Key Files
-- `AGENTS.md` — canonical project, credential, test, and deployment guidelines.
-- `README.md` — entry guide with full project layout and test commands.
-- `LICENSE` — MIT license (present from `552b8cd`).
-- `docs/DESIGN.md` — `web-themes` design brief.
-- `public/index.html` — single-page app with `web-themes` v1.0.1 and Turnstile feedback widget.
-- `functions/api/transcribe.js` — Groq Whisper audio transcription fallback.
+- `functions/api/event.js`, `functions/api/stats.js`, `functions/api/transcribe.js`
+- `functions/api/optimize-prompt.js`, `stream.js`, `test.js`
+- `public/index.html`, `public/robots.txt`, `public/sitemap.xml`, `public/_headers`
 
 ## Blockers
-- `node_modules` absent in this checkout (unit tests pass via Node; Playwright E2E not re-run).
+- `node_modules` absent (Playwright E2E and runtime browser privacy checks not executed).
+- Dependency CVE scan not run (no local advisory database).

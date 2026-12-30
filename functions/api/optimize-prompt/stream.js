@@ -9,7 +9,6 @@ import {
   enforceByokRateLimit,
   validateImage,
   buildUserContent,
-  verifyTurnstileToken,
 } from "../../_lib/optimizer.js";
 
 export async function onRequestPost({ request, env }) {

@@ -5,7 +5,6 @@ import {
   callCompletion,
   enforceHostedRateLimit,
   enforceByokRateLimit,
-  verifyTurnstileToken,
 } from "../../_lib/optimizer.js";
 
 export async function onRequestPost({ request, env }) {

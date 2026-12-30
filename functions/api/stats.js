@@ -62,7 +62,11 @@ export async function onRequestGet({ request, env }) {
         </html>`,
         {
           status: 401,
-          headers: { "Content-Type": "text/html" }
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "X-Robots-Tag": "noindex, nofollow",
+            "Cache-Control": "no-store",
+          }
         }
       );
     } else {
@@ -243,7 +247,11 @@ async function runQuery(query, accountId, apiToken) {
 function json(obj, status = 200) {
   return new Response(JSON.stringify(obj), {
     status,
-    headers: { "Content-Type": "application/json" }
+    headers: {
+      "Content-Type": "application/json",
+      "X-Robots-Tag": "noindex, nofollow",
+      "Cache-Control": "no-store",
+    }
   });
 }
 
@@ -294,7 +302,11 @@ function renderConfigErrorHtml(missingMsg, qEvents, qTimes, qReturnRate) {
     </html>`,
     {
       status: 500,
-      headers: { "Content-Type": "text/html; charset=utf-8" }
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "X-Robots-Tag": "noindex, nofollow",
+        "Cache-Control": "no-store",
+      }
     }
   );
 }
@@ -352,7 +364,11 @@ function renderErrorHtml(errorMsg, qEvents, qTimes, qReturnRate) {
     </html>`,
     {
       status: 500,
-      headers: { "Content-Type": "text/html; charset=utf-8" }
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "X-Robots-Tag": "noindex, nofollow",
+        "Cache-Control": "no-store",
+      }
     }
   );
 }
@@ -702,7 +718,11 @@ function renderHtmlDashboard(metrics, showPublicWarning, token) {
     </body>
     </html>`,
     {
-      headers: { "Content-Type": "text/html; charset=utf-8" }
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "X-Robots-Tag": "noindex, nofollow",
+        "Cache-Control": "no-store",
+      }
     }
   );
 }
