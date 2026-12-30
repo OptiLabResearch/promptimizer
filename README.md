@@ -1,10 +1,12 @@
 # Promptimizer
 
-Live website: [https://promptimizer.optiqo.dev/](https://promptimizer.optiqo.dev/) · [📋 Public Roadmap](https://github.com/users/OptiLabResearch/projects/1/views/1)
+Promptimizer helps developers and AI users turn rough prompts into structured, model-tailored instruction sets for Claude, GPT, Gemini, or local models — with chain-of-thought, few-shot, and XML technique toggles, iterative refinement, a word-diff view, and a side-by-side before/after test bench.
 
-Paste a rough prompt, get back a structured, model-tailored rewrite — with chain-of-thought, few-shot, and XML technique toggles, per-target-model guidance (Claude, GPT, Gemini, or local), iterative refinement, a word-diff view, and a before/after test run against the raw vs. optimized prompt.
+Live website: [https://promptimizer.optiqo.dev/](https://promptimizer.optiqo.dev/) · [📋 Public Roadmap](https://github.com/users/OptiLabResearch/projects/1/views/1) · [MIT License](LICENSE)
 
-Runs entirely on Cloudflare Pages + Pages Functions. No database, no build step — a static HTML page plus a few small API functions that call whatever OpenAI-compatible, Anthropic-compatible, or Google-compatible endpoint you configure.
+![Promptimizer interface showing structured prompt optimization with model controls and diff view](public/og-image.png)
+
+Runs entirely on Cloudflare Pages + Pages Functions. No database, no build step — a static HTML page plus small API functions that call whatever OpenAI-compatible, Anthropic-compatible, or Google-compatible endpoint you configure.
 
 ---
 
@@ -115,3 +117,31 @@ For browser end-to-end checks after installing dependencies (`npm install`):
 ```bash
 npx playwright test
 ```
+
+Use the [bug report](.github/ISSUE_TEMPLATE/bug_report.md), [feature request](.github/ISSUE_TEMPLATE/feature_request.md), and [PR](.github/PULL_REQUEST_TEMPLATE.md) templates when opening issues or pull requests.
+
+---
+
+## 📚 Documentation
+
+- [App Manual](docs/app_manual.md) — controls, views, and keyboard/voice workflows
+- [Methodology](docs/methodology.md) — how Promptimizer structures and critiques prompts
+- [Recommended Models](docs/recommended_models.md) — choosing a model and provider
+- [Why It Exists](docs/why_it_exists.md) — design goals and audience
+- [FAQ & Security](docs/faq_security.md) — BYOK storage, proxying, and threat model
+- [Privacy Policy](docs/privacy_policy.md) — client-side storage, proxying, and Turnstile disclosure
+- [Design Brief](docs/DESIGN.md) — `web-themes` appearance and token notes
+
+---
+
+## 🩺 Troubleshooting
+
+- **Hosted mode returns a missing-key error locally:** Copy `.dev.vars.example` to `.dev.vars` and add at least one provider key, or supply your own API key in the in-page Settings panel.
+- **`/api/stats` returns HTTP `401`:** `/api/stats` fails closed when `STATS_TOKEN` is unset. Set `STATS_TOKEN` (plus `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`) in your environment or Cloudflare Pages secrets.
+- **Voice dictation falls back or times out:** `/api/transcribe` requires `GROQ_API_KEY` and accepts clips up to 5 MB.
+
+---
+
+## 📄 License
+
+Licensed under the [MIT License](LICENSE).
