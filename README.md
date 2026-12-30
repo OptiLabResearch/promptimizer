@@ -85,7 +85,7 @@ If you want visitors to be able to use the tool without entering their own key, 
 
 ```
 public/index.html                           The single-page frontend application (vanilla HTML/CSS/JS)
-public/vendor/                              Vendored web-themes v1.0.1 assets
+public/vendor/                              Vendored web-themes v1.1.1 assets and notices
 functions/api/optimize-prompt.js            POST — one-shot optimize/refine/critique endpoint
 functions/api/optimize-prompt/stream.js     POST — SSE streamed optimize endpoint
 functions/api/optimize-prompt/test.js       POST — test run comparison endpoint

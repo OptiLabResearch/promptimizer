@@ -7,7 +7,7 @@
 - **Omit:** Accounts, multi-model arenas, decorative dashboards, or bespoke theme engines.
 
 ## Token Source & Appearance System
-- **Library:** `OptiLabResearch/web-themes` v1.0.1 vendored from `dist/` into `public/vendor/` (`web-themes-init.js`, `web-themes.min.css`, `web-themes-element.js`).
+- **Library:** `OptiLabResearch/web-themes` v1.1.1 vendored from `dist/` into `public/vendor/` (`web-themes-init.js`, `web-themes.min.css`, `web-themes-element.js`, plus license and third-party notices).
 - **Namespace:** `promptimizer` (`localStorage` key `promptimizer:preferences`).
 - **Defaults:** `theme: default`, `mode: system`, `style: modern`.
 - **Available options:** 7 WCAG-audited themes (`default`, `graphite`, `paper`, `nordic`, `forest`, `pastel`, `high-contrast`), 3 modes (`light`, `dark`, `system`), 4 styles (`modern`, `minimal`, `editorial`, `soft`).

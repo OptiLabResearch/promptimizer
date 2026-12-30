@@ -2,29 +2,21 @@
 
 ## State
 - Branch: `master` synced with `origin/master` (deployed live at `https://promptimizer.optiqo.dev/`).
-- Completed across hygiene, quality audit, and launch-growth passes:
-  - GitHub repo metadata updated & verified (`description`, `homepageUrl`, 8 topics, MIT `LICENSE`).
-  - `README.md` upgraded (opening, `og-image.png`, 7 `docs/*.md` links, Troubleshooting, License, `.github/` templates).
-  - `public/index.html`: `alt` text on `#imagePreviewThumb` (`images_without_alt: 0`), enriched JSON-LD (`softwareVersion`, `isAccessibleForFree`, `license`, `codeRepository`).
-  - `functions/api/event.js`: JSON validation (`400`) and redacted `500` errors.
-  - `functions/api/stats.js`: verified live `401` + `x-robots-tag: noindex, nofollow` + `cache-control: no-store`.
-  - `functions/api/optimize-prompt{,/stream,/test}.js`: removed dead `verifyTurnstileToken` imports.
-  - `public/robots.txt`: verified live `Disallow: /api/`; `public/sitemap.xml`: verified live `lastmod` `2026-12-30`.
-  - `AGENTS.md`, `wrangler.toml`, `.dev.vars.example`, and ignored `.agents/AGENTS.md` aligned.
-- Verification: `npm ci` (64 packages, 3s), `npm test` **19/19 pass**, live `curl` checks pass on `/`, `GET /api/stats`, `/robots.txt`, `/sitemap.xml`.
+- Upgraded `public/vendor/` from `web-themes` `v1.0.1` → `v1.1.1` (includes commit `6daa5ad` fix: `:root:not([data-mode="light"])` so the picker popup and trigger follow Light mode even when the OS prefers dark mode, full-row High Contrast option, sticky Close header while scrolling, and cross-tab sync).
+- Added cache-busting `?v=1.1.1` query params in `public/index.html`, included `web-themes-LICENSE.txt` and `web-themes-THIRD_PARTY_NOTICES.md`, and updated `docs/DESIGN.md` & `README.md`.
+- Note: installed `~/.gemini/config/skills/web-themes/SKILL.md` is still an older copy referencing `v1.0.0`; upstream `OptiLabResearch/web-themes` `v1.1.1` has the updated skill doc.
 
 ## In Progress
-- None.
+- Running verification, committing, pushing to `origin/master`, and deploying live to Cloudflare Pages.
 
 ## Next Action
-1. Optional: align Playwright browser revision (`npx playwright install chromium` or run against cached `chromium-1260`) to execute `tests/functional.spec.ts`.
-2. Optional: run a dependency CVE scan and capture a 14-day GitHub traffic baseline.
+1. Verify Light/Dark/System switching in `<wt-appearance-picker>` on `https://promptimizer.optiqo.dev/` with OS dark mode enabled.
+2. Optional: update local `~/.gemini/config/skills/web-themes/SKILL.md` from `v1.1.1` tag in `/srv/projects/shared/web-themes`.
 
 ## Key Files
-- `README.md`, `AGENTS.md`, `STATUS.md`, `LICENSE`, `docs/DESIGN.md`
-- `.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md`
-- `public/index.html`, `public/robots.txt`, `public/sitemap.xml`, `public/_headers`
-- `functions/api/event.js`, `functions/api/stats.js`, `functions/api/transcribe.js`
+- `public/vendor/web-themes-{init,element}.js`, `public/vendor/web-themes.min.css` (`v1.1.1`)
+- `public/vendor/web-themes-LICENSE.txt`, `public/vendor/web-themes-THIRD_PARTY_NOTICES.md`
+- `public/index.html`, `docs/DESIGN.md`, `README.md`
 
 ## Blockers
-- Playwright browser version mismatch (`1228` expected vs `1260` cached); E2E browser run skipped to avoid downloading an extra Chromium build.
+- None.
