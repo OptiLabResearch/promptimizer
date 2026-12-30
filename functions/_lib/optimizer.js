@@ -903,36 +903,16 @@ export async function resolveProviderConfig(body, env) {
       if (catalogs[provider] && !catalogs[provider].includes(model)) {
         continue;
       }
-      // Prefer a key from the pool that isn't currently muted by the circuit
-      // breaker, so one bad/rate-limited key in the pool doesn't drop the
-      // whole (provider, model) attempt while sibling keys are still healthy.
-      const healthyKeys = [];
-      for (const candidateKey of keyPool) {
-        if (!(await getCircuitStatus(provider, model, keyFingerprint(candidateKey)))) {
-          healthyKeys.push(candidateKey);
-        }
-      }
-      const effectivePool = healthyKeys.length > 0 ? healthyKeys : keyPool;
-      const key = effectivePool[Math.floor(Math.random() * effectivePool.length)];
+      // Pick a key from the pool without eagerly calling Cache API for every
+      // (provider, model, key) combination — eager checks blow Cloudflare
+      // Workers' 50-subrequest limit on the free plan. Circuit-breaker status
+      // is checked lazily in executeWithFallback() instead.
+      const key = keyPool[Math.floor(Math.random() * keyPool.length)];
       attempts.push({ mode: preset.mode, baseUrl: preset.baseUrl, apiKey: key, model, provider });
     }
   }
 
-  // Filter out any attempts that are still muted (only possible when every
-  // key in a pool was muted and the loop above had to fall back to one anyway).
-  let activeAttempts = [];
-  for (const attempt of attempts) {
-    if (!(await getCircuitStatus(attempt.provider, attempt.model, keyFingerprint(attempt.apiKey)))) {
-      activeAttempts.push(attempt);
-    }
-  }
-
-  // Last resort fallback: if all attempts were filtered out by the circuit breaker, try all of them anyway
-  if (activeAttempts.length === 0) {
-    activeAttempts = attempts;
-  }
-
-  if (activeAttempts.length) return { attempts: activeAttempts, source: "hosted", deadline };
+  if (attempts.length) return { attempts, source: "hosted", deadline };
 
   throw new ValidationError(
     "No API key configured. Add your own key in Settings, or ask the site owner to configure a shared key."
@@ -1008,12 +988,15 @@ export function prepareRequest(attempt, systemPrompt, userText, maxTokens, strea
 async function executeWithFallback(config, systemPrompt, userText, maxTokens, stream, signal, handler) {
   let lastError;
   const deadline = config.deadline || (Date.now() + 26000);
+  const skippedMuted = [];
+  const subrequestBudget = 16;
+  let attemptsRun = 0;
 
-  for (const attempt of config.attempts) {
+  async function tryAttempt(attempt) {
     const now = Date.now();
     if (now >= deadline - 1000) {
       lastError = new Error("Execution budget exceeded (request timed out)");
-      break;
+      return { done: false, stop: true };
     }
 
     const controller = new AbortController();
@@ -1023,7 +1006,7 @@ async function executeWithFallback(config, systemPrompt, userText, maxTokens, st
       abortHandler = () => controller.abort();
       signal.addEventListener("abort", abortHandler);
     }
-    
+
     // Connection timeout of 15 seconds, or remaining budget, whichever is smaller.
     const remainingTime = deadline - now;
     const currentTimeout = Math.min(15000, remainingTime);
@@ -1067,32 +1050,32 @@ async function executeWithFallback(config, systemPrompt, userText, maxTokens, st
       }
 
       const result = await handler(resp, attempt, resetTimeout, controller.signal);
-      return result;
+      return { done: true, result };
     } catch (e) {
       lastError = e;
-      if (signal?.aborted) break;
+      if (signal?.aborted) return { done: false, stop: true };
 
-      // Trigger Circuit Breaker Mute
-      try {
-        const isTimeout = e.name === "AbortError" || /timeout|abort/i.test(e.message || "");
-        const isRateLimit = /error \(429\)/i.test(e.message || "");
-        const isAuthError = /error \(401\)|error \(403\)|invalid_key/i.test(e.message || "");
-        const isServiceUnavailable = /error \(503\)|error \(500\)/i.test(e.message || "");
+      // Trigger Circuit Breaker Mute (only on hosted keys; never mute a user's own BYO key)
+      if (config.source === "hosted") {
+        try {
+          const isTimeout = e.name === "AbortError" || /timeout|abort/i.test(e.message || "");
+          const isRateLimit = /error \(429\)/i.test(e.message || "");
+          const isAuthError = /error \(401\)|error \(403\)|invalid_key/i.test(e.message || "");
+          const isServiceUnavailable = /error \(503\)|error \(500\)/i.test(e.message || "");
 
-        const keyTag = keyFingerprint(attempt.apiKey);
-        if (isAuthError) {
-          // Mute for 24 hours if key is unauthorized
-          await muteModelInCircuit(attempt.provider, attempt.model, 86400, keyTag);
-        } else if (isRateLimit) {
-          // Mute for 1 hour if rate limited
-          await muteModelInCircuit(attempt.provider, attempt.model, 3600, keyTag);
-        } else if (isTimeout || isServiceUnavailable) {
-          // Mute for 10 minutes if timed out or service is down
-          await muteModelInCircuit(attempt.provider, attempt.model, 600, keyTag);
+          const keyTag = keyFingerprint(attempt.apiKey);
+          if (isAuthError) {
+            await muteModelInCircuit(attempt.provider, attempt.model, 86400, keyTag);
+          } else if (isRateLimit) {
+            await muteModelInCircuit(attempt.provider, attempt.model, 3600, keyTag);
+          } else if (isTimeout || isServiceUnavailable) {
+            await muteModelInCircuit(attempt.provider, attempt.model, 600, keyTag);
+          }
+        } catch (muteErr) {
+          // Fail silently so circuit breaker error doesn't hide the original API error
         }
-      } catch (muteErr) {
-        // Fail silently so circuit breaker error doesn't hide the original API error
       }
+      return { done: false, stop: false };
     } finally {
       clearTimeout(timeoutId);
       if (signal && abortHandler) {
@@ -1100,7 +1083,35 @@ async function executeWithFallback(config, systemPrompt, userText, maxTokens, st
       }
     }
   }
-  throw lastError;
+
+  for (const attempt of config.attempts) {
+    if (attemptsRun >= subrequestBudget) break;
+    // Check circuit breaker lazily so the happy path does ~1 Cache API lookup
+    // instead of dozens up front.
+    if (config.source === "hosted" && config.attempts.length > 1) {
+      if (await getCircuitStatus(attempt.provider, attempt.model, keyFingerprint(attempt.apiKey))) {
+        skippedMuted.push(attempt);
+        continue;
+      }
+    }
+    attemptsRun++;
+    const outcome = await tryAttempt(attempt);
+    if (outcome.done) return outcome.result;
+    if (outcome.stop) break;
+  }
+
+  // Last-resort fallback: if every attempt was muted (and none succeeded), try muted attempts anyway.
+  if (attemptsRun === 0 && skippedMuted.length > 0 && !signal?.aborted) {
+    for (const attempt of skippedMuted) {
+      if (attemptsRun >= 4) break;
+      attemptsRun++;
+      const outcome = await tryAttempt(attempt);
+      if (outcome.done) return outcome.result;
+      if (outcome.stop) break;
+    }
+  }
+
+  throw lastError || new Error("No available upstream provider attempts.");
 }
 
 export async function callCompletion(config, systemPrompt, userText, maxTokens = 4000, signal = null) {

@@ -5821,6 +5821,10 @@
 
       function startDictationSession() {
         if (!dictateActionBtn || !dictatePulse || !dictateStatus) return;
+        if (!SpeechRecognition) {
+          dictateStatus.textContent = 'Voice dictation is not supported in this browser. Try Chrome, Edge, or Safari.';
+          return;
+        }
         isRecording = true;
         dictateActionBtn.textContent = 'Stop';
         dictateActionBtn.className = 'dictate-btn-action stop';
@@ -5856,23 +5860,30 @@
           recognition = new SpeechRecognition();
           recognition.continuous = true;
           recognition.interimResults = true;
-          recognition.lang = 'en-US';
+          recognition.lang = navigator.language || 'en-US';
 
-          var startPos = rawPrompt.selectionStart;
-          var endPos = rawPrompt.selectionEnd;
-          var originalText = rawPrompt.value;
           var before = '';
           var after = '';
+          var committedTranscript = '';
 
-          if (startPos !== undefined && endPos !== undefined) {
-            before = originalText.substring(0, startPos);
-            after = originalText.substring(endPos, originalText.length);
-            if (before && !before.endsWith(' ')) before += ' ';
-            if (after && !after.startsWith(' ')) after = ' ' + after;
-          } else {
-            before = originalText;
-            if (before && !before.endsWith(' ')) before += ' ';
+          function captureSelection() {
+            var startPos = rawPrompt.selectionStart;
+            var endPos = rawPrompt.selectionEnd;
+            var originalText = rawPrompt.value;
+            if (startPos !== undefined && endPos !== undefined) {
+              before = originalText.substring(0, startPos);
+              after = originalText.substring(endPos, originalText.length);
+              if (before && !before.endsWith(' ')) before += ' ';
+              if (after && !after.startsWith(' ')) after = ' ' + after;
+            } else {
+              before = originalText;
+              if (before && !before.endsWith(' ')) before += ' ';
+              after = '';
+            }
+            committedTranscript = '';
           }
+
+          captureSelection();
 
           recognition.onresult = function (event) {
             var finalTranscript = '';
@@ -5886,6 +5897,7 @@
               }
             }
 
+            committedTranscript = finalTranscript;
             rawPrompt.value = before + finalTranscript + interimTranscript + after;
             var currentInsertLen = finalTranscript.length + interimTranscript.length;
             rawPrompt.selectionStart = before.length + currentInsertLen;
@@ -5906,14 +5918,19 @@
           recognition.onerror = function (event) {
             console.error('Speech recognition error:', event.error);
             if (event.error === 'no-speech' || event.error === 'aborted') {
-              // Recoverable: browser paused listening due to silence. Let onend restart it.
               return;
             }
             var errMsg = 'Error: ' + event.error;
             if (event.error === 'not-allowed') {
-              errMsg = 'Error: Mic permission denied. Please allow mic access.';
+              errMsg = 'Mic permission denied. Allow microphone access in browser settings.';
+            } else if (event.error === 'service-not-allowed') {
+              errMsg = 'Speech service blocked by browser or privacy settings. Try Chrome or Safari.';
+            } else if (event.error === 'network') {
+              errMsg = 'Speech service unavailable (network error). Some browsers block the built-in speech API.';
             } else if (event.error === 'audio-capture') {
-              errMsg = 'Error: No microphone detected.';
+              errMsg = 'No microphone detected. Connect a mic and try again.';
+            } else if (event.error === 'language-not-supported') {
+              errMsg = 'Language not supported by browser speech recognition.';
             }
             fatalError = true;
             stopDictationSession(errMsg);
@@ -5921,8 +5938,12 @@
 
           recognition.onend = function () {
             if (isRecording && !fatalError) {
-              // Browser auto-stopped the engine (e.g. after a silence timeout)
-              // even though continuous=true; restart to keep the session alive.
+              // Preserve already-dictated text before restarting after a silence timeout.
+              if (committedTranscript) {
+                before = before + committedTranscript;
+                if (before && !before.endsWith(' ')) before += ' ';
+                committedTranscript = '';
+              }
               try {
                 recognition.start();
                 return;
