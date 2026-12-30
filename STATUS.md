@@ -3,7 +3,7 @@
 ## State
 - Branch: `optilab/full-pass-20261230` (worktree `/srv/projects/shared/promptimizer-optilab`, base `d36e6e5`).
 - Live checkout `/srv/projects/shared/archive/promptimizer` untouched (preserves uncommitted `AGENTS.md` and `WORKFLOW.md`).
-- OptiLab pass Stages 0–9 completed locally. Verdict: **Hold** for public launch until root `LICENSE` and Playwright visual check of `<wt-appearance-picker>` are done.
+- OptiLab pass Stages 0–9 completed. Root MIT `LICENSE` added; preparing approved push to `origin/master` and Cloudflare Pages deploy (`promptimizer`).
 - Verification: `npm test` **19/19 pass** (no module warning), `node --check` pass on 6 Functions files + 2 vendored `web-themes` JS files, 0 missing `rel="noopener noreferrer"`, 0 stale `prompt-optimizer` refs.
 
 ## In Progress
@@ -24,5 +24,3 @@
 
 ## Blockers
 - Playwright JS runner not installed in replay worktree (`node_modules` absent); browser E2E not re-run.
-- Root `LICENSE` missing.
-- External push to GitHub and Cloudflare Pages deploy require explicit owner confirmation.
