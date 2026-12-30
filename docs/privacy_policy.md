@@ -50,4 +50,4 @@ You have full control over your data:
 
 ## 5. Contact & Open Source
 
-Promptimizer is an open-source project. You can inspect the source code, trace data flows, or file issues directly on our [GitHub Repository](https://github.com/OptiLabResearch/prompt-optimizer).
+Promptimizer is an open-source project. You can inspect the source code, trace data flows, or file issues directly on our [GitHub Repository](https://github.com/OptiLabResearch/promptimizer).

@@ -1,6 +1,7 @@
 {
   "name": "promptimizer",
   "private": true,
+  "type": "module",
   "version": "1.0.0",
   "description": "A standalone prompt-optimization tool: paste a rough prompt, get back a structured, model-tailored rewrite. Runs on Cloudflare Pages + Functions.",
   "scripts": {

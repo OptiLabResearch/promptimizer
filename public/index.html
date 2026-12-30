@@ -59,58 +59,54 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="/vendor/web-themes-init.js" data-namespace="promptimizer"></script>
+<link rel="stylesheet" href="/vendor/web-themes.min.css">
 <style>
   :root {
-    --bg: #f6f7fb;
-    --panel: #ffffff;
-    --panel-inset: #fafaf8;
-    --control: #f1f1ef;
-    --control-alt: #ececea;
-    --text: #1b1d26;
-    --text-soft: #3f4250;
-    --text-mid: #5c5f6c;
-    --text-mut: #8a8d99;
-    --line: rgba(0, 0, 0, 0.08);
-    --border: rgba(0, 0, 0, 0.1);
-    --border-hover: #c9c9c5;
-    --accent: oklch(0.60 0.22 250);
-    --accent-deep: oklch(0.48 0.22 250);
-    --accent-tint: oklch(0.60 0.22 250 / 0.07);
-    --accent-tint-strong: oklch(0.60 0.22 250 / 0.4);
-    --gold-border: oklch(0.72 0.12 85 / 0.6);
-    --gold-bg: oklch(0.72 0.12 85 / 0.1);
-    --gold-text: oklch(0.55 0.12 80);
-    --success-text: #22a06b;
-    --success-bg: #e9f7f0;
-    --success-border: #c4ead7;
-    --tooltip-bg: #ffffff;
+    --bg: var(--wt-bg, #f6f7fb);
+    --panel: var(--wt-surface, #ffffff);
+    --panel-inset: var(--wt-bg-subtle, #fafaf8);
+    --control: var(--wt-bg-subtle, #f1f1ef);
+    --control-alt: var(--wt-bg-muted, #ececea);
+    --text: var(--wt-text, #1b1d26);
+    --text-soft: var(--wt-text-secondary, #3f4250);
+    --text-mid: var(--wt-text-muted, #5c5f6c);
+    --text-mut: var(--wt-text-muted, #8a8d99);
+    --line: var(--wt-border-subtle, rgba(0, 0, 0, 0.08));
+    --border: var(--wt-border, rgba(0, 0, 0, 0.1));
+    --border-hover: var(--wt-border-strong, #c9c9c5);
+    --accent: var(--wt-accent, #1d4ed8);
+    --accent-deep: var(--wt-accent-hover, #1e40af);
+    --accent-tint: var(--wt-accent-soft, #eff6ff);
+    --accent-tint-strong: color-mix(in srgb, var(--wt-accent, #1d4ed8) 40%, transparent);
+    --gold-border: color-mix(in srgb, var(--wt-warning, #b45309) 55%, transparent);
+    --gold-bg: var(--wt-warning-soft, #fffbeb);
+    --gold-text: var(--wt-warning-text, #92400e);
+    --success-text: var(--wt-success-text, #166534);
+    --success-bg: var(--wt-success-soft, #f0fdf4);
+    --success-border: color-mix(in srgb, var(--wt-success, #15803d) 30%, transparent);
+    --tooltip-bg: var(--wt-surface-raised, #ffffff);
     --tooltip-text: var(--text-soft);
     --tooltip-border: var(--border);
-    --card-shadow: 0 1px 3px rgba(20, 20, 30, 0.05);
-    --menu-shadow: 0 8px 24px rgba(20, 20, 30, 0.12);
+    --card-shadow: var(--wt-card-shadow, 0 1px 3px rgba(20, 20, 30, 0.05));
+    --menu-shadow: var(--wt-popover-shadow, 0 8px 24px rgba(20, 20, 30, 0.12));
   }
 
-  html[data-theme="dark"] {
-    --bg: #0e0f13;
-    --panel: #14151b;
-    --panel-inset: #101116;
-    --control: #1a1c24;
-    --control-alt: #20222c;
-    --text: #e8e9ee;
-    --text-soft: #d6d8e0;
-    --text-mid: #b7bac4;
-    --text-mut: #6b6f7b;
-    --line: #1e2029;
-    --border: #22242e;
-    --border-hover: #34394a;
-    --accent-tint: oklch(0.60 0.22 250 / 0.12);
-    --success-bg: oklch(0.62 0.15 155 / 0.12);
-    --success-border: oklch(0.62 0.15 155 / 0.3);
-    --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-    --menu-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-    --tooltip-bg: #20222c;
+  html[data-resolved-mode="dark"] {
+    --card-shadow: var(--wt-shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.25));
+    --menu-shadow: var(--wt-shadow-lg, 0 8px 24px rgba(0, 0, 0, 0.45));
+    --tooltip-bg: var(--wt-surface-raised, #20222c);
     --tooltip-text: var(--text-soft);
     --tooltip-border: var(--border-hover);
+  }
+
+  .mobile-menu-appearance {
+    padding: 8px 12px;
+  }
+
+  wt-appearance-picker {
+    display: inline-flex;
+    align-items: center;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -948,21 +944,21 @@
     box-sizing: border-box;
   }
 
-  html[data-theme="dark"] .raw-prompt-footer,
-  html[data-theme="dark"] .output-footer {
+  html[data-resolved-mode="dark"] .raw-prompt-footer,
+  html[data-resolved-mode="dark"] .output-footer {
     border-top: 1px solid rgba(255, 255, 255, 0.08);
   }
 
-  html[data-theme="dark"] .copy-btn {
+  html[data-resolved-mode="dark"] .copy-btn {
     background: var(--control-alt);
     color: var(--text);
   }
-  html[data-theme="dark"] .save-btn {
+  html[data-resolved-mode="dark"] .save-btn {
     background: var(--control-alt);
     color: var(--gold-text);
   }
-  html[data-theme="dark"] .copy-btn:hover,
-  html[data-theme="dark"] .save-btn:hover {
+  html[data-resolved-mode="dark"] .copy-btn:hover,
+  html[data-resolved-mode="dark"] .save-btn:hover {
     filter: brightness(1.15);
   }
 
@@ -2179,7 +2175,7 @@
       <button class="btn-ghost" id="libraryBtn">★ Library</button>
       <button class="btn-ghost" id="historyBtn">↺ History</button>
       <button class="btn-ghost" id="apiBtn">⚙ API</button>
-      <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme">◐</button>
+      <wt-appearance-picker show-label namespace="promptimizer"></wt-appearance-picker>
     </div>
     <button class="hamburger-menu-btn" id="hamburgerMenuBtn" aria-label="Open menu">☰</button>
   </header>
@@ -2443,7 +2439,7 @@
         <div class="form-field" id="settingsKeyHelp" style="margin-top: 10px; border-top: 1px solid var(--line); padding-top: 12px; font-size: 12px;">
           <label style="font-weight: 600; color: var(--text-mid); margin-bottom: 4px;">Where do I get a key?</label>
           <div style="background: var(--panel-inset); border: 1px solid var(--border); border-radius: 8px; padding: 10px; line-height: 1.45; color: var(--text-mid); margin-bottom: 8px;">
-            To find and get free API keys, visit <a href="https://freellm.net/" target="_blank" style="color: var(--accent); text-decoration: underline; font-weight: 600;">freellm.net</a>. It is updated daily with all the free keys available online, ranked by quality, and includes step-by-step guides on how to acquire them.
+            To find and get free API keys, visit <a href="https://freellm.net/" target="_blank" rel="noopener noreferrer" style="color: var(--accent); text-decoration: underline; font-weight: 600;">freellm.net</a>. It is updated daily with all the free keys available online, ranked by quality, and includes step-by-step guides on how to acquire them.
           </div>
           <div style="background: var(--panel-inset); border: 1px solid var(--border); border-radius: 8px; padding: 10px; line-height: 1.45; color: var(--text-mid);">
             <strong>Security Notice:</strong> Your key is stored only in this browser and sent directly to the provider — never to our server or logs. Read the full <a href="#" id="settingsGoToSecurity" style="color: var(--accent); text-decoration: underline; font-weight: 600;">Security FAQ</a>.
@@ -2761,7 +2757,7 @@
             <p>As a condition of using Turnstile's invisible verification mode, we reference and incorporate Cloudflare's disclosures:</p>
             <ul>
               <li>Turnstile collects and processes telemetry, browser characteristics, and user interaction data to verify that visitor requests are legitimate.</li>
-              <li>This processing is governed by the <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" style="color: var(--accent); text-decoration: underline;">Cloudflare Turnstile Privacy Addendum</a> and the main <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" style="color: var(--accent); text-decoration: underline;">Cloudflare Privacy Policy</a>.</li>
+              <li>This processing is governed by the <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer" style="color: var(--accent); text-decoration: underline;">Cloudflare Turnstile Privacy Addendum</a> and the main <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer" style="color: var(--accent); text-decoration: underline;">Cloudflare Privacy Policy</a>.</li>
               <li>No personal identification information is collected by this application through Turnstile.</li>
             </ul>
 
@@ -2773,7 +2769,7 @@
             </ul>
 
             <h2>5. Contact &amp; Open Source</h2>
-            <p>Promptimizer is an open-source project. You can inspect the source code, trace data flows, or file issues directly on our <a href="https://github.com/OptiLabResearch/prompt-optimizer" target="_blank" style="color: var(--accent); text-decoration: underline;">GitHub Repository</a>.</p>
+            <p>Promptimizer is an open-source project. You can inspect the source code, trace data flows, or file issues directly on our <a href="https://github.com/OptiLabResearch/promptimizer" target="_blank" rel="noopener noreferrer" style="color: var(--accent); text-decoration: underline;">GitHub Repository</a>.</p>
           </div>
         </div>
       </div>
@@ -2801,7 +2797,9 @@
         <button class="mobile-menu-item" id="mobileLibraryBtn">★ Library</button>
         <button class="mobile-menu-item" id="mobileHistoryBtn">↺ History</button>
         <button class="mobile-menu-item" id="mobileApiBtn">⚙ API Settings</button>
-        <button class="mobile-menu-item" id="mobileThemeToggleBtn">◐ Toggle Theme</button>
+        <div class="mobile-menu-appearance">
+          <wt-appearance-picker show-label namespace="promptimizer"></wt-appearance-picker>
+        </div>
         <button class="mobile-menu-item" id="mobilePrivacyBtn">🔒 Privacy Policy</button>
         <hr class="mobile-menu-divider">
         <a class="mobile-menu-item" id="mobileGithubLink" href="https://github.com/OptiLabResearch/promptimizer" target="_blank" rel="noopener">🐙 GitHub</a>
@@ -2900,30 +2898,6 @@
       }
 
       var FEEDBACK_FORM_URL = 'https://formspree.io/f/mpqgbonn';
-
-      var THEME_KEY = 'promptimizerTheme';
-      var saved = localStorage.getItem(THEME_KEY);
-      if (saved === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
-
-      var themeToggle = document.getElementById('themeToggle');
-      themeToggle.addEventListener('click', function () {
-        var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-        if (isDark) {
-          document.documentElement.removeAttribute('data-theme');
-          try {
-            localStorage.setItem(THEME_KEY, 'light');
-          } catch (e) {
-            console.warn('Failed to save theme setting to localStorage:', e);
-          }
-        } else {
-          document.documentElement.setAttribute('data-theme', 'dark');
-          try {
-            localStorage.setItem(THEME_KEY, 'dark');
-          } catch (e) {
-            console.warn('Failed to save theme setting to localStorage:', e);
-          }
-        }
-      });
 
     (function () {
       var OPTIONS_KEY = 'promptimizerOptionsOpen';
@@ -3463,19 +3437,19 @@
           // Show specific free key helper links based on selected provider
           if (provider === 'google') {
             settingsFreeKeyHint.style.display = 'block';
-            settingsFreeKeyHint.innerHTML = 'Need a key? Get a free API key at <a href="https://aistudio.google.com/" target="_blank" style="color: var(--accent); text-decoration: underline;">Google AI Studio</a> (generous free tier: 15 RPM / 500 RPD).';
+            settingsFreeKeyHint.innerHTML = 'Need a key? Get a free API key at <a href="https://aistudio.google.com/" target="_blank" rel="noopener noreferrer" style="color: var(--accent); text-decoration: underline;">Google AI Studio</a> (generous free tier: 15 RPM / 500 RPD).';
           } else if (provider === 'nvidia') {
             settingsFreeKeyHint.style.display = 'block';
-            settingsFreeKeyHint.innerHTML = 'Need a key? Get a free trial API key at the <a href="https://build.nvidia.com/" target="_blank" style="color: var(--accent); text-decoration: underline;">NVIDIA Build Portal</a>.';
+            settingsFreeKeyHint.innerHTML = 'Need a key? Get a free trial API key at the <a href="https://build.nvidia.com/" target="_blank" rel="noopener noreferrer" style="color: var(--accent); text-decoration: underline;">NVIDIA Build Portal</a>.';
           } else if (provider === 'openrouter') {
             settingsFreeKeyHint.style.display = 'block';
-            settingsFreeKeyHint.innerHTML = 'Need a key? Get a key at <a href="https://openrouter.ai/" target="_blank" style="color: var(--accent); text-decoration: underline;">OpenRouter</a> (many free-tier models are available).';
+            settingsFreeKeyHint.innerHTML = 'Need a key? Get a key at <a href="https://openrouter.ai/" target="_blank" rel="noopener noreferrer" style="color: var(--accent); text-decoration: underline;">OpenRouter</a> (many free-tier models are available).';
           } else if (provider === 'groq') {
             settingsFreeKeyHint.style.display = 'block';
-            settingsFreeKeyHint.innerHTML = 'Need a key? Get a key at the <a href="https://console.groq.com/" target="_blank" style="color: var(--accent); text-decoration: underline;">Groq Console</a> (generous free tier: 1000 requests/day).';
+            settingsFreeKeyHint.innerHTML = 'Need a key? Get a key at the <a href="https://console.groq.com/" target="_blank" rel="noopener noreferrer" style="color: var(--accent); text-decoration: underline;">Groq Console</a> (generous free tier: 1000 requests/day).';
           } else if (provider) {
             settingsFreeKeyHint.style.display = 'block';
-            settingsFreeKeyHint.innerHTML = 'Need a key? Check <a href="https://freellm.net/" target="_blank" style="color: var(--accent); text-decoration: underline;">freellm.net</a> for a current list of free-tier LLM API keys and how to get one.';
+            settingsFreeKeyHint.innerHTML = 'Need a key? Check <a href="https://freellm.net/" target="_blank" rel="noopener noreferrer" style="color: var(--accent); text-decoration: underline;">freellm.net</a> for a current list of free-tier LLM API keys and how to get one.';
           } else {
             settingsFreeKeyHint.style.display = 'none';
           }
@@ -5992,7 +5966,6 @@
       var mobileLibraryBtn = document.getElementById('mobileLibraryBtn');
       var mobileHistoryBtn = document.getElementById('mobileHistoryBtn');
       var mobileApiBtn = document.getElementById('mobileApiBtn');
-      var mobileThemeToggleBtn = document.getElementById('mobileThemeToggleBtn');
       var mobilePrivacyBtn = document.getElementById('mobilePrivacyBtn');
       var mobileGithubLink = document.getElementById('mobileGithubLink');
       var mobileRoadmapLink = document.getElementById('mobileRoadmapLink');
@@ -6022,13 +5995,6 @@
           if (typeof openSettings === 'function') openSettings();
         });
       }
-      if (mobileThemeToggleBtn) {
-        mobileThemeToggleBtn.addEventListener('click', function () {
-          closeMobileMenu();
-          var desktopThemeToggle = document.getElementById('themeToggle');
-          if (desktopThemeToggle) desktopThemeToggle.click();
-        });
-      }
       if (mobileGithubLink) {
         mobileGithubLink.addEventListener('click', function () { closeMobileMenu(); });
       }
@@ -6051,6 +6017,7 @@
       renderOutputBody();
     })();
   </script>
+  <script type="module" src="/vendor/web-themes-element.js"></script>
 
 </body>
 </html>

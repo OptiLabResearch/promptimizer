@@ -1,10 +1,13 @@
-# Prompt Optimizer — Project Guidelines
+# Promptimizer — Project Guidelines
 
-This is a Cloudflare Pages project. Run local commands from `/root/projects/prompt-optimizer`.
+This is a Cloudflare Pages project. Run local commands from the repository
+root (`/srv/projects/shared/promptimizer-optilab` during OptiLab replay, or
+the live checkout root). See [docs/DESIGN.md](docs/DESIGN.md) for the
+`web-themes` appearance and token design brief.
 
 ## Credentials and Environment
 
-Cloudflare Wrangler's canonical local secrets file is `/root/projects/prompt-optimizer/.dev.vars`; it is ignored by git. The local `.env` path is a compatibility link to that file. Use environment variables, never open, print, copy, or commit either credential file.
+Cloudflare Wrangler's canonical local secrets file is the repo-root `.dev.vars`; it is ignored by git. Use environment variables, never open, print, copy, or commit the credential file.
 
 The project uses:
 
