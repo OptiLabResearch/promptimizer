@@ -2,7 +2,7 @@ import {
   ValidationError,
   RateLimitError,
   buildOptimizePrompt,
-  parseDelimitedResponse,
+  readResult,
   resolveProviderConfig,
   streamCompletion,
   enforceHostedRateLimit,
@@ -21,7 +21,7 @@ export async function onRequestPost({ request, env }) {
 
   const rawPrompt = String(body.prompt || "").trim();
   if (!rawPrompt) return json({ ok: false, error: "prompt is required" }, 400);
-  if (rawPrompt.length > 30000) {
+  if (rawPrompt.length > 30000 || String(body.previous_prompt || "").length > 30000) {
     return json({ ok: false, error: "Prompt too long (max 30,000 characters)" }, 400);
   }
   if (body.depth === "deep") {
@@ -41,6 +41,7 @@ export async function onRequestPost({ request, env }) {
       userText = buildUserContent(userText, body.image);
     }
     config = await resolveProviderConfig(body, env);
+    config.optimize = true;
   } catch (e) {
     if (e instanceof ValidationError) return json({ ok: false, error: e.message }, 400);
     if (e instanceof RateLimitError) return json({ ok: false, error: e.message }, 429);
@@ -55,7 +56,7 @@ export async function onRequestPost({ request, env }) {
       };
       let fullText = [];
       try {
-        const { truncated, model, usage } = await streamCompletion(config, systemPrompt, userText, 4000, (piece) => {
+        const { truncated, model, provider, usage } = await streamCompletion(config, systemPrompt, userText, 4000, (piece) => {
           fullText.push(piece);
           send("chunk", { text: piece });
         }, request.signal, () => {
@@ -70,8 +71,7 @@ export async function onRequestPost({ request, env }) {
             error: "The model's response was cut off before it finished. Try a shorter prompt or a different model.",
           });
         } else {
-          const { optimizedText, explanationText } = parseDelimitedResponse(fullText.join(""));
-          send("done", { optimized_prompt: optimizedText, explanation: explanationText, model, usage });
+          send("done", { ...readResult(fullText.join(""), body, rawPrompt), model, provider, usage });
         }
       } catch (e) {
         if (request.signal?.aborted) {

@@ -2,30 +2,19 @@
 
 This guide explains how to use each control in the Promptimizer interface to fine-tune your results.
 
-## Configuration Controls
+## Engine v2 controls
 
-- **Target Model:** Select the specific LLM architecture you plan to use the optimized prompt on (Generic, Claude, GPT, Gemini, or Small Local).
-  - *Claude:* Delimits data with XML tags (e.g. `<context>`) and structures prompts for Anthropic's long-context attention window.
-  - *GPT:* Favors clean markdown headers and bulleted lists.
-  - *Gemini:* Uses structured markdown sections designed for Google's reasoning engines.
-  - *Small Local:* Rewrites prompts to be simpler and more direct, avoiding complex nesting that small models fail to follow.
-- **Length:** Choose from **Concise** (keep it short and tight), **Standard** (moderate expansion), or **Full** (exhaustive context, rules, and safety nets).
-- **Strength:** Adjusts the structural rewrite behavior.
-  - *Concise:* Focuses solely on eliminating fluff and organizing core instructions.
-  - *Balanced:* Standard balance of structural formatting and instruction expansion.
-  - *Detailed:* Heavily annotates constraints, edge cases, and safety instructions.
-- **Techniques:**
-  - *Chain of Thought (CoT):* Instructs the model to output step-by-step reasoning. Auto-disabled for reasoning-native models (which use thinking API budgets).
-  - *Few-shot:* Includes empty placeholders for positive and negative examples to guide the model.
-  - *XML Tags:* Explicitly structures sections with XML tags.
-  - *Placeholders:* Converts variables in the raw prompt to `{{variable}}` syntax.
+- **Intended use** defaults to Auto-detect. Choose chat, coding, research, autonomous work, system instructions, a reusable template, AGENTS.md, CLAUDE.md or SKILL.md to guide the rewrite.
+- **Style** controls how much detail to add. **Optimize for** identifies the destination model. API settings choose the model that edits the prompt.
+- **Standard** uses one pass. **Deep** reviews the first draft and can keep it. A warning tells you when review was unavailable.
+- **Techniques** request verification, examples, XML, variables, voice preservation, clarification, acceptance criteria, agent boundaries, source grounding, structured answers or removal of repetition. Older saved reasoning preferences map to verification.
+- **Prompt Health** adds a task-specific assessment. Open the feedback above the result and use Refine to supply missing context. Copy takes only the prompt.
 
-## Workflow Actions
+## Workflow
 
-- **Optimize:** Sends your prompt to the selected Engine to restructure, rewrite, and format.
-- **Critique:** Performs an audit of your raw prompt across four criteria (Outcome Clarity, Structure, Output Contract, Robustness) and scores each 1-10, with the top 3 recommended fixes.
-- **Refine:** Modify your optimized prompt iteratively by giving natural language instructions (e.g. "Add a constraints section for security" or "Make the tone friendlier").
-- **Test Bench:** Opens a split-screen view. You can enter test variables, run both the original and optimized prompts side-by-side, and view a verdict comparing their outputs.
+**Refine** applies a targeted revision using the original settings. Name a placeholder explicitly to remove or rename it. Attachments are available during the active session until removed or replaced. Reloaded history and library entries contain text only.
+
+**Test Bench** executes both prompts with the same model and token budget. Choose a hosted comparison model or use the current API settings for your own provider. The target preference alone does not switch the execution model. Optional test data is appended to both prompts. The comparison displays truncation warnings and the model used. Pick either answer or record a tie to save the comparison locally.
 
 ## Management & Sharing
 

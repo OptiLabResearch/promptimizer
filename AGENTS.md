@@ -30,7 +30,9 @@ file.
 ## Testing & Deployment
 
 - `npm test` — runs unit tests via `run-tests.js` (`tests/unit.js`).
-- `tests/functional.spec.ts` — Playwright browser test suite (requires `npm install`; run with `npx playwright test`).
+- `npm run eval` — offline Engine v2 corpus checks. See `docs/methodology.md` for optional local Ollama experiments.
+- `npx playwright test tests/engine.spec.ts` — isolated mobile and desktop workflow tests with mocked endpoints.
+- `tests/functional.spec.ts` — live-site Playwright browser test suite (requires `npm install`; run with `npx playwright test`).
 - `npm run deploy` — deploys `public/` and `functions/` to Cloudflare Pages (`wrangler pages deploy public`) for an explicitly requested deployment.
 
 Never put deployment tokens in source files or command output.

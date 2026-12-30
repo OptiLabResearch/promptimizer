@@ -1,3 +1,5 @@
+import { ValidationError, resultSchema } from "./engine.js";
+
 // Shared prompt-building, response-parsing, and LLM-calling logic for the
 // prompt optimizer API. Ported from hermes-webui's api/routes.py so this
 // project can run standalone (no hermes-webui backend dependency).
@@ -31,7 +33,7 @@ export const PROVIDER_PRESETS = {
     label: "OpenAI",
     mode: "chat",
     baseUrl: "https://api.openai.com/v1",
-    defaultModel: "gpt-5-4-mini",
+    defaultModel: "gpt-5.4-mini",
   },
   anthropic: {
     label: "Anthropic",
@@ -71,63 +73,7 @@ export const PROVIDER_PRESETS = {
   },
 };
 
-const TARGET_MODEL_GUIDELINES = {
-  claude:
-    "Target model: Anthropic Claude. XML tags as the native delimiter dialect " +
-    "(<task>, <rules>, <document>, <example>); long documents at top in <document> " +
-    "wrappers, query/instructions at bottom; do NOT rely on assistant-prefill tricks " +
-    "(deprecated); role via system prompt is a strong lever; note newer Claude models " +
-    "are concise by default — ask for summaries explicitly if visibility is wanted. " +
-    "If the target is a modern reasoning model, do not add 'think step by step' — " +
-    "reasoning is controlled by a budget parameter, not prompt text.",
-  gpt:
-    "Target model: OpenAI GPT. Structure the prompt with markdown headers and lists " +
-    "rather than XML tags; outcome-first is official doctrine; GPT-5.x follows " +
-    "instructions literally — be specific, define stopping rules; keep personality/tone " +
-    "separate from decision rules; mention verbosity/output-contract blocks. " +
-    "If the target is a modern reasoning model, do not add 'think step by step' — " +
-    "reasoning is controlled by a budget parameter, not prompt text.",
-  gemini:
-    "Target model: Google Gemini. Clear sectioning (markdown or XML both fine); for " +
-    "long-context, data first and query last; don't hand-write CoT — thinking budget is " +
-    "a parameter. If the target is a modern reasoning model, do not add 'think step by step' — " +
-    "reasoning is controlled by a budget parameter, not prompt text.",
-  local:
-    "Target model: a small local/open-weight model. Keep the prompt short, simple, and direct — " +
-    "avoid deeply nested structure, long context, or many simultaneous constraints, since small " +
-    "models follow simple instructions far more reliably than complex ones. Manual chain-of-thought " +
-    "(\"reason step by step before answering\") IS still useful here since small non-reasoning models " +
-    "benefit from it. If the target is a modern reasoning model, do not add 'think step by step' — " +
-    "reasoning is controlled by a budget parameter, not prompt text.",
-  generic:
-    "Target model: unspecified/generic. Portable architecture (role, context, ordered rules or " +
-    "outcome definition, output schema, examples) with widely-compatible markdown structure; " +
-    "note the delimiter dialect can be swapped per provider. If the target is a modern reasoning " +
-    "model, do not add 'think step by step' — reasoning is controlled by a budget parameter, not prompt text.",
-};
-
-const STRENGTH_GUIDELINES = {
-  concise: "Keep the optimized prompt extremely focused, concise, and direct. Eliminate all fluff.",
-  detailed: "Be highly detailed. Expand the prompt to include clear context, comprehensive instructions, edge cases, and constraints.",
-  balanced: "Strike an optimal balance between conciseness, instruction clarity, and contextual detail.",
-};
-
-// Controls the literal output length of the rewritten prompt, independent of
-// STRENGTH_GUIDELINES above (which governs structural balance, not word count).
-const LENGTH_GUIDELINES = {
-  concise: "Keep the rewritten prompt itself short and tight — roughly the same length as the raw input, favoring brevity over exhaustive structure even if that means omitting optional sections.",
-  standard: "Keep the rewritten prompt's overall length proportionate to the input — expand only what's needed for clarity, not for its own sake.",
-  full: "Expand the rewritten prompt with comprehensive context, detailed step-by-step instructions, edge cases, and constraints wherever they add value.",
-};
-
-const TECHNIQUE_GUIDELINES = {
-  cot: "", // Handled dynamically in buildOptimizePrompt based on targetModel
-  fewshot: "Include 2–3 curated, contrastive examples that cover edge cases, including one near-miss negative example annotated with why it's wrong. Examples must be consistent with every stated rule — examples override instructions when they conflict.",
-  xml: "Structure the prompt's sections with XML tags (e.g. <context>, <task>, <constraints>) for clarity, using XML as the delimiter dialect regardless of target-model default.",
-  placeholders: "Use variable placeholders in the form {{like_this}} for values that should be filled in dynamically, putting input-data placeholders where the data belongs (long reference at top, query at bottom).",
-};
-
-export class ValidationError extends Error {}
+export { ValidationError, buildOptimizePrompt, buildRefinePassPrompt, parseDelimitedResponse, readResult } from "./engine.js";
 export class RateLimitError extends Error {}
 
 const RATE_LIMIT_CACHE_PREFIX = "https://promptimizer.local/ratelimit-";
@@ -246,139 +192,6 @@ export async function enforceByokRateLimit(env, request) {
   }
 }
 
-export function buildRefinementPrompt(body) {
-  const previousPrompt = String(body.previous_prompt || "").trim();
-  const refinementInstruction = String(body.refinement_instruction || "").trim();
-  const systemPrompt =
-    "You are an expert Prompt Engineer. The user has an already-optimized prompt and wants a " +
-    "targeted revision, not a from-scratch rewrite. Apply ONLY the requested change while " +
-    "preserving everything else about the prompt's structure, persona, and intent. " +
-    "When applying the revision, keep the prompt aligned with modern best practice " +
-    "(outcome-first, delimited data, output contract); do not reintroduce step-by-step " +
-    "micromanagement or 'think step by step' boilerplate.\n\n" +
-    "You MUST structure your entire response as exactly these two blocks, in this order,\n" +
-    "with no text before, between, or after them:\n\n" +
-    "<optimized_prompt>\n" +
-    "The full prompt after applying the requested revision, in markdown format.\n" +
-    "Organized into labeled sections using markdown '##' headers:\n" +
-    "## Role\n" +
-    "## Context\n" +
-    "## Task\n" +
-    "## Constraints\n" +
-    "## Output Format\n" +
-    "</optimized_prompt>\n" +
-    "<explanation>\n" +
-    "A short markdown bullet-point list of what changed and why.\n" +
-    "Each bullet point MUST start with the bold section name it applies to (e.g. '**Role**: ...' or '**General**: ...').\n" +
-    "</explanation>";
-  const userText =
-    `Current optimized prompt:\n${previousPrompt}\n\n` +
-    `Requested revision: ${refinementInstruction}`;
-  return { systemPrompt, userText };
-}
-
-export function buildCritiquePrompt(rawPrompt) {
-  const systemPrompt =
-    "You are an expert Prompt Engineer conducting a critique of a prompt — you do NOT rewrite it.\n" +
-    "Evaluate the user's raw prompt through these four guide-aligned axes, scoring each from 1-10:\n" +
-    "1. Outcome clarity (Is 'done' defined? Are success criteria, hard constraints, and output shape specified outcome-first?)\n" +
-    "2. Structure & delimiting (Is there clear separation of data vs instructions? Is reference material at the top and the query at the bottom?)\n" +
-    "3. Output contract (Is there an enforceable format, explicit schema, template, or strict length limits?)\n" +
-    "4. Robustness (Are there anti-hallucination outs, explicit enums for classifications, and conditional decision rules over absolutes?)\n\n" +
-    "Evaluate through each lens separately. At the end of the evaluation, list the top 3 highest-impact fixes, ordered by expected gain.\n\n" +
-    "You MUST structure your entire response as exactly these two blocks, in this order,\n" +
-    "with no text before, between, or after them:\n\n" +
-    "<optimized_prompt>\n" +
-    "Repeat the user's raw prompt here, verbatim and unchanged.\n" +
-    "</optimized_prompt>\n" +
-    "<explanation>\n" +
-    "A markdown response with the four scores (out of 10) followed by the detailed evaluation through each lens, " +
-    "and ending with the top 3 highest-impact fixes ordered by expected gain. Do not include a rewritten prompt here.\n" +
-    "</explanation>";
-  return { systemPrompt, userText: `Raw Prompt to Optimize:\n${rawPrompt}` };
-}
-
-export function buildStandardPrompt(body, rawPrompt) {
-  const strength = String(body.strength || "balanced").trim().toLowerCase();
-  const guideline = STRENGTH_GUIDELINES[strength] || STRENGTH_GUIDELINES.balanced;
-
-  const targetModel = String(body.target_model || "").trim().toLowerCase();
-  const requestedTechniques = Array.isArray(body.techniques) ? body.techniques : [];
-  const techniqueLines = [];
-  for (const t of requestedTechniques) {
-    const techKey = String(t).trim().toLowerCase();
-    if (techKey === "cot") {
-      const line = targetModel === "local"
-        ? "Add explicit step-by-step reasoning instructions (chain-of-thought) before giving the final answer."
-        : "For modern reasoning models, note that reasoning effort should be set via the API's reasoning/thinking parameter rather than using 'think step by step' prompt text.";
-      if (!techniqueLines.includes(line)) techniqueLines.push(line);
-    } else {
-      const line = TECHNIQUE_GUIDELINES[techKey];
-      if (line && !techniqueLines.includes(line)) techniqueLines.push(line);
-    }
-  }
-
-  let systemPrompt =
-    "You are an expert prompt engineer (2026 practice). Rewrite the user's raw prompt into a\n" +
-    "highly effective prompt. Apply these principles:\n\n" +
-    "1. OUTCOME-FIRST: Define what \"done\" looks like — the expected outcome, success criteria,\n" +
-    "   hard constraints, and output shape. Do NOT prescribe step-by-step procedures unless the\n" +
-    "   raw prompt shows the exact path itself matters (compliance, fixed pipelines).\n" +
-    "2. STRUCTURED ANATOMY: You MUST organize the optimized prompt into these specific labeled sections using markdown '##' headers:\n" +
-    "   ## Role\n" +
-    "   ## Context\n" +
-    "   ## Task\n" +
-    "   ## Constraints\n" +
-    "   ## Output Format\n" +
-    "   Only include sections that are relevant; do not add empty boilerplate sections.\n" +
-    "3. DELIMIT DATA FROM INSTRUCTIONS: any user-supplied data, documents, or variable content\n" +
-    "   goes in clearly delimited blocks. Long reference material at the top; the query and\n" +
-    "   instructions at the bottom.\n" +
-    "4. OUTPUT CONTRACT, not polite requests: exact format spec (schema, template, or explicit\n" +
-    "   length limits like \"≤5 bullets\"). Prefer machine-checkable shapes.\n" +
-    "5. DECISION RULES OVER ABSOLUTES: reserve ALWAYS/NEVER/MUST for true invariants; use\n" +
-    "   \"If X then Y, otherwise Z\" conditional rules for judgment calls.\n" +
-    "6. ANTI-HALLUCINATION: when the task involves extraction, facts, or classification, give\n" +
-    "   the model an out (\"if absent, output null / say 'insufficient information' — never\n" +
-    "   guess\") and constrain categorical outputs to explicit enums.\n" +
-    "7. HIGH SIGNAL ONLY: aim for the smallest set of high-signal tokens that achieves the\n" +
-    "   outcome. Cut filler like \"please\", \"world-class\", and restated obvious context.\n" +
-    "8. PLACEHOLDERS: if the prompt will be reused with varying inputs, mark those spots as\n" +
-    "   {{VARIABLES}} and put them where the data belongs (bottom for queries).\n\n" +
-    `Optimization Requirement: ${guideline}\n`;
-
-  if (techniqueLines.length) {
-    systemPrompt += "\nAdditionally, incorporate these techniques:\n" +
-      techniqueLines.map((l) => `- ${l}`).join("\n") + "\n";
-  }
-
-  const length = String(body.length || "standard").trim().toLowerCase();
-  const lengthGuideline = LENGTH_GUIDELINES[length] || LENGTH_GUIDELINES.standard;
-  systemPrompt += `\nOutput length: ${lengthGuideline}\n`;
-
-  const targetGuideline = TARGET_MODEL_GUIDELINES[targetModel];
-  if (targetGuideline) systemPrompt += `\n${targetGuideline}\n`;
-
-  systemPrompt +=
-    "\nYou MUST structure your entire response as exactly these two blocks, in this order,\n" +
-    "with no text before, between, or after them:\n\n" +
-    "<optimized_prompt>\n" +
-    "The full, rewritten prompt in markdown format.\n" +
-    "Organized into labeled sections using markdown '##' headers:\n" +
-    "## Role\n" +
-    "## Context\n" +
-    "## Task\n" +
-    "## Constraints\n" +
-    "## Output Format\n" +
-    "</optimized_prompt>\n" +
-    "<explanation>\n" +
-    "A short markdown bullet-point list of the specific improvements you made and why.\n" +
-    "Each bullet point MUST start with the bold section name it applies to (e.g. '**Role**: ...' or '**General**: ...').\n" +
-    "</explanation>";
-
-  return { systemPrompt, userText: `Raw Prompt to Optimize:\n${rawPrompt}` };
-}
-
 // Vision support: matches Gemini 3.1 Flash-Lite's documented inline-upload
 // limits (7 MB, PNG/JPEG/WEBP/HEIC/HEIF) since it's the default hosted model;
 // other chat-mode providers with vision-capable models accept the same
@@ -408,100 +221,6 @@ export function buildUserContent(userText, image) {
     { type: "text", text: userText },
     { type: "image_url", image_url: { url: image } },
   ];
-}
-
-export function buildOptimizePrompt(body, rawPrompt) {
-  const previousPrompt = String(body.previous_prompt || "").trim();
-  const refinementInstruction = String(body.refinement_instruction || "").trim();
-  if (refinementInstruction.length > 2000) {
-    throw new ValidationError("Refinement instruction too long (max 2,000 characters)");
-  }
-  const isRefinement = Boolean(previousPrompt && refinementInstruction);
-
-  if (isRefinement) {
-    return buildRefinementPrompt(body);
-  }
-
-  const mode = String(body.mode || "").trim().toLowerCase();
-  if (mode === "critique") {
-    return buildCritiquePrompt(rawPrompt);
-  }
-
-  return buildStandardPrompt(body, rawPrompt);
-}
-
-export function buildRefinePassPrompt(rawPrompt, firstOptimized) {
-  const systemPrompt =
-    "You are an expert prompt engineer. Critique the following optimized prompt through two lenses:\n" +
-    "1. Robustness and failure modes (hallucination outs, ambiguity, conflicting rules)\n" +
-    "2. Signal density and structure (placement, output contract)\n\n" +
-    "Then, output the improved final version in the same two-block format.\n\n" +
-    "You MUST structure your entire response as exactly these two blocks, in this order,\n" +
-    "with no text before, between, or after them:\n\n" +
-    "<optimized_prompt>\n" +
-    "The improved final prompt in markdown format.\n" +
-    "</optimized_prompt>\n" +
-    "<explanation>\n" +
-    "A short markdown bullet-point list of what you improved from the first version and why.\n" +
-    "</explanation>";
-
-  const userText =
-    `Original raw prompt:\n${rawPrompt}\n\n` +
-    `First-pass optimized prompt:\n${firstOptimized}`;
-
-  return { systemPrompt, userText };
-}
-
-function extractTag(text, tagName, fallbackTags) {
-  // Look for exact match with closing tag
-  const closingRegex = new RegExp(`<${tagName}>([\\s\\S]*?)</${tagName}>`, 'i');
-  const match = text.match(closingRegex);
-  if (match) return match[1].trim();
-  
-  // Fallback: look for opening tag, and stop at any of the fallback tags or end of string
-  const fallbacks = fallbackTags.map(t => `<${t}>`).join('|');
-  const fallbackRegex = new RegExp(`<${tagName}>([\\s\\S]*?)(?:${fallbacks}|$)`, 'i');
-  const fallbackMatch = text.match(fallbackRegex);
-  if (fallbackMatch) return fallbackMatch[1].trim();
-  
-  return "";
-}
-
-export function parseDelimitedResponse(rawResponse) {
-  let cleanResponse = rawResponse.trim();
-
-  // Strip reasoning blocks case-insensitively
-  cleanResponse = cleanResponse
-    .replace(/<(think|thinking|thought|reasoning)>[\s\S]*?<\/\1>/gi, "")
-    .trim();
-
-  let optimizedText = extractTag(cleanResponse, "optimized_prompt", ["explanation"]);
-  let explanationText = extractTag(cleanResponse, "explanation", ["optimized_prompt"]);
-
-  if (!optimizedText) {
-    let jsonCandidate = cleanResponse;
-    if (jsonCandidate.startsWith("```json")) {
-      jsonCandidate = jsonCandidate.replace(/^```json/, "").replace(/```$/, "").trim();
-    } else if (jsonCandidate.startsWith("```")) {
-      jsonCandidate = jsonCandidate.replace(/^```/, "").replace(/```$/, "").trim();
-    }
-    const firstBrace = jsonCandidate.indexOf("{");
-    const lastBrace = jsonCandidate.lastIndexOf("}");
-    if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
-      jsonCandidate = jsonCandidate.slice(firstBrace, lastBrace + 1);
-    }
-    try {
-      const result = JSON.parse(jsonCandidate);
-      optimizedText = String(result.optimized_prompt || "").trim();
-      explanationText = String(result.explanation || "").trim();
-    } catch (e) {
-      // fall through to last-resort below
-    }
-
-    if (!optimizedText) optimizedText = cleanResponse;
-  }
-
-  return { optimizedText, explanationText };
 }
 
 const localMemoryCache = new Map();
@@ -919,8 +638,29 @@ export async function resolveProviderConfig(body, env) {
   );
 }
 
-// Request preparation factory helper (DRY)
-export function prepareRequest(attempt, systemPrompt, userText, maxTokens, stream = false) {
+// Unknown OpenAI-compatible endpoints get the portable request shape.
+export function modelCapabilities({ provider, model = "", mode }) {
+  const openai = provider === "openai";
+  const reasoning = openai && /^(gpt-[56]|o[134])/.test(model);
+  const schema = (openai && /^(gpt-4o(-mini)?$|gpt-4\.1|gpt-5|o[34])/.test(model)) ||
+    (provider === "google" && /^gemini-(2\.5|3)/.test(model)) ||
+    (provider === "groq" && /^openai\/gpt-oss-(20|120)b$/.test(model)) ||
+    (mode === "anthropic" && /^claude-(haiku|sonnet|opus)-4-[5-9]/.test(model));
+  return {
+    schema, reasoning, streamSchema: schema && provider !== "groq",
+    sampling: openai && !reasoning && /^gpt-4/.test(model),
+    images: !/^(?:openai\/gpt-oss-|llama-3\.[13]-|o1-mini)/.test(model),
+    streaming: !/^o1-(mini|preview)/.test(model),
+    maxTokens: mode === "anthropic" && /^claude-3-haiku/.test(model) ? 4096 : 8192,
+  };
+}
+
+export function prepareRequest(attempt, systemPrompt, userText, maxTokens, stream = false, optimize = false) {
+  const caps = modelCapabilities(attempt);
+  maxTokens = Math.min(maxTokens, caps.maxTokens);
+  const structured = optimize && (stream ? caps.streamSchema : caps.schema);
+  if (Array.isArray(userText) && !caps.images) throw new ValidationError("This model cannot process images.");
+  if (stream && !caps.streaming) throw new ValidationError("Select a model that supports streaming or use Deep mode.");
   if (attempt.mode === "anthropic") {
     let content = userText;
     if (Array.isArray(userText)) {
@@ -955,6 +695,7 @@ export function prepareRequest(attempt, systemPrompt, userText, maxTokens, strea
       body: {
         model: attempt.model,
         ...(systemPrompt ? { system: systemPrompt } : {}),
+        ...(structured ? { output_config: { format: { type: "json_schema", schema: resultSchema } } } : {}),
         messages: [{ role: "user", content }],
         max_tokens: maxTokens,
         ...(stream ? { stream: true } : {}),
@@ -976,8 +717,11 @@ export function prepareRequest(attempt, systemPrompt, userText, maxTokens, strea
       body: {
         model: attempt.model,
         messages,
-        temperature: 0.2,
-        max_tokens: maxTokens,
+        ...(caps.sampling && optimize ? { temperature: 0.2 } : {}),
+        ...(caps.reasoning ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens }),
+        ...(structured ? { response_format: {
+          type: "json_schema", json_schema: { name: "optimization", strict: true, schema: resultSchema }
+        }} : {}),
         ...(stream ? { stream: true, stream_options: { include_usage: true } } : {}),
       },
     };
@@ -1023,8 +767,8 @@ async function executeWithFallback(config, systemPrompt, userText, maxTokens, st
     };
 
     try {
-      const { url, headers, body } = prepareRequest(attempt, systemPrompt, userText, maxTokens, stream);
-      const resp = await fetch(url, {
+      const { url, headers, body } = prepareRequest(attempt, systemPrompt, userText, maxTokens, stream, config.optimize);
+      const send = () => fetch(url, {
         method: "POST",
         headers,
         body: JSON.stringify(body),
@@ -1032,21 +776,25 @@ async function executeWithFallback(config, systemPrompt, userText, maxTokens, st
         redirect: "manual",
       });
 
+      let resp = await send();
+      // Some compatible gateways reject provider-specific schema fields.
+      if ((resp.status === 400 || resp.status === 422) && (body.response_format || body.output_config)) {
+        const reason = await resp.clone().text().catch(() => "");
+        if (/response_format|output_config|json.schema|structured output/i.test(reason)) {
+          delete body.response_format;
+          delete body.output_config;
+          resp = await send();
+        }
+      }
       if (!resp.ok) {
         const text = await resp.text().catch(() => "");
-        console.error(`Upstream provider error (${attempt.provider}/${attempt.model}, ${resp.status}): ${text.slice(0, 300)}`);
-        // Only echo the upstream body back when the caller supplied their own
-        // key (config.source === "byo") — it's their own account's error to
-        // see. For the shared hosted key, the raw body can contain the site
-        // owner's account/org details, so keep the client-facing message generic.
-        const detail = config.source === "byo" ? `: ${text.slice(0, 300)}` : "";
         // Tag invalid-key 400s so the circuit breaker can mute them the same
         // way as 401/403. Google often returns 400 "API key not valid" rather
         // than 401; without this, a dead Google key stays "active" and blocks
         // the rest of the hosted fallback chain.
         const invalidKey = resp.status === 400 && /api[_ ]key|invalid.?auth|unauthorized|permission/i.test(text);
         const tag = invalidKey ? " invalid_key" : "";
-        throw new Error(`Upstream provider error (${resp.status})${tag}${detail}`);
+        throw new Error(`Upstream provider error (${resp.status})${tag}`);
       }
 
       const result = await handler(resp, attempt, resetTimeout, controller.signal);
@@ -1136,7 +884,8 @@ export async function callCompletion(config, systemPrompt, userText, maxTokens =
       truncated = String(choice.finish_reason || "") === "length";
     }
 
-    return { content, truncated, model: attempt.model, usage };
+    if (!content && !truncated) throw new Error("Empty model response.");
+    return { content, truncated, model: attempt.model, actualModel: data.model || attempt.model, provider: attempt.provider, usage };
   });
 }
 
@@ -1188,7 +937,7 @@ export async function streamCompletion(config, systemPrompt, userText, maxTokens
       }
     }
 
-    return { truncated, model: attempt.model, usage };
+    return { truncated, model: attempt.model, provider: attempt.provider, usage };
   });
 }
 

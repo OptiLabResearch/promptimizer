@@ -39,13 +39,21 @@ export async function onRequestPost({ request, env }) {
   }
 
   try {
-    const TEST_SYSTEM = "You are executing a user-provided prompt so it can be evaluated in a prompt-testing tool. Respond to the prompt as written, concisely.";
-    const [originalResult, optimizedResult] = await Promise.all([
-      callCompletion(config, TEST_SYSTEM, original, 1000),
-      callCompletion(config, TEST_SYSTEM, optimized, 1000),
-    ]);
+    const limit = [1000, 4000, 8000].includes(body.max_tokens) ? body.max_tokens : 4000;
+    // Pin both requests to a single configured route. A mixed fallback is not a fair comparison.
+    const attempt = config.attempts.find(a => a.model !== "openrouter/free");
+    if (!attempt) throw new Error("Choose a specific comparison model in API settings.");
+    const pinned = { ...config, attempts: [attempt] };
+    const [originalResult, optimizedResult] = await Promise.all(
+      [original, optimized].map(text => callCompletion(pinned, "", text, limit, request.signal))
+    );
+    if (originalResult.actualModel !== optimizedResult.actualModel) {
+      throw new Error("The provider returned different models. Choose a fixed model in API settings.");
+    }
     return json({
       ok: true,
+      provider: attempt.provider, model: originalResult.actualModel,
+      original_usage: originalResult.usage, optimized_usage: optimizedResult.usage,
       original_output: originalResult.content,
       optimized_output: optimizedResult.content,
       original_truncated: originalResult.truncated,

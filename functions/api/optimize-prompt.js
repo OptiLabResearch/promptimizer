@@ -3,7 +3,7 @@ import {
   RateLimitError,
   buildOptimizePrompt,
   buildRefinePassPrompt,
-  parseDelimitedResponse,
+  readResult,
   resolveProviderConfig,
   callCompletion,
   enforceHostedRateLimit,
@@ -67,6 +67,7 @@ export async function onRequestPost({ request, env }) {
       userText = buildUserContent(userText, body.image);
     }
     config = await resolveProviderConfig(body, env);
+    config.optimize = true;
   } catch (e) {
     if (e instanceof ValidationError) return json({ ok: false, error: e.message }, 400);
     if (e instanceof RateLimitError) return json({ ok: false, error: e.message }, 429);
@@ -74,40 +75,39 @@ export async function onRequestPost({ request, env }) {
   }
 
   try {
-    let { content, truncated, model, usage } = await callCompletion(config, systemPrompt, userText, 4000, request.signal);
+    let { content, truncated, model, provider, usage } = await callCompletion(config, systemPrompt, userText, 4000, request.signal);
     if (truncated) {
       return json(
         { ok: false, error: "The model's response was cut off before it finished. Try a shorter prompt or a different model." },
         502
       );
     }
-    let { optimizedText, explanationText } = parseDelimitedResponse(content);
-
-    if (body.depth === "deep" && optimizedText) {
+    let result = readResult(content, body, rawPrompt);
+    let review;
+    if (body.depth === "deep" && String(body.mode).toLowerCase().trim() !== "critique") {
       try {
-        const refineParams = buildRefinePassPrompt(rawPrompt, optimizedText);
-        const secondResult = await callCompletion(config, refineParams.systemPrompt, refineParams.userText, 4000, request.signal);
-        if (secondResult.truncated) {
-          return json(
-            { ok: false, error: "The model's response was cut off during the second critique pass. Try a shorter prompt or a different model." },
-            502
-          );
+        const pass = buildRefinePassPrompt(rawPrompt, result.optimized_prompt, body);
+        const second = await callCompletion(config, pass.systemPrompt,
+          buildUserContent(pass.userText, body.image), 4000, request.signal);
+        if (second.usage) {
+          usage = {
+            prompt_tokens: (usage?.prompt_tokens || 0) + (second.usage.prompt_tokens || 0),
+            completion_tokens: (usage?.completion_tokens || 0) + (second.usage.completion_tokens || 0),
+          };
         }
-        const secondParsed = parseDelimitedResponse(secondResult.content);
-        optimizedText = secondParsed.optimizedText;
-        explanationText = secondParsed.explanationText;
-        model = secondResult.model;
-        if (secondResult.usage) {
-          if (!usage) usage = { prompt_tokens: 0, completion_tokens: 0 };
-          usage.prompt_tokens = (usage.prompt_tokens || 0) + (secondResult.usage.prompt_tokens || 0);
-          usage.completion_tokens = (usage.completion_tokens || 0) + (secondResult.usage.completion_tokens || 0);
+        if (second.truncated) throw new Error("Incomplete review");
+        const reviewed = readResult(second.content, body, rawPrompt, result);
+        review = reviewed === result ? "kept" : "revised";
+        if (review === "revised") {
+          result = reviewed;
+          model = second.model;
+          provider = second.provider;
         }
-      } catch (refineError) {
-        console.error("Second critique/refinement pass failed, falling back to first-pass result:", refineError);
+      } catch {
+        review = "unavailable";
       }
     }
-
-    return json({ ok: true, optimized_prompt: optimizedText, explanation: explanationText, model, usage });
+    return json({ ok: true, ...result, review, model, provider, usage });
   } catch (e) {
     return json({ ok: false, error: e.message || "Optimization failed." }, 500);
   }

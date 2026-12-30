@@ -1,6 +1,6 @@
 # Promptimizer
 
-Promptimizer helps developers and AI users turn rough prompts into structured, model-tailored instruction sets for Claude, GPT, Gemini, or local models — with chain-of-thought, few-shot, and XML technique toggles, iterative refinement, a word-diff view, and a side-by-side before/after test bench.
+Promptimizer Engine v2 edits prompts for chat, coding, research and AI agents. It can keep clear requests unchanged, flag missing context and compare results side by side.
 
 Live website: [https://promptimizer.optiqo.dev/](https://promptimizer.optiqo.dev/) · [📋 Public Roadmap](https://github.com/users/OptiLabResearch/projects/1/views/1) · [MIT License](LICENSE)
 
@@ -12,16 +12,9 @@ Runs entirely on Cloudflare Pages + Pages Functions. No database, no build step 
 
 ## 🔍 How It Works
 
-Promptimizer takes a user's rough prompt and applies advanced prompt engineering principles to rewrite it into a highly structured, model-tailored version. Under the hood, it performs the following steps:
+The optimizer infers the task and chooses an appropriate level of structure. Select an intended use, target model and optional techniques to guide the rewrite. Deep reviews the draft with the same preferences. Refine applies a targeted change. Prompt Health and questions stay outside the copyable text.
 
-1. **Meta-Prompting:** Uses optimized system instructions to guide an LLM to critique and restructure your prompt.
-2. **Technique Toggles:** Users can toggle advanced prompting techniques such as:
-   - **Chain of Thought (CoT):** Guides the model to reason step-by-step before outputting the final response.
-   - **Few-Shot Examples:** Inserts dynamic/static placeholder examples to teach the model style/format.
-   - **XML Formatting:** Structures inputs and outputs with XML tags for optimal readability by modern LLMs.
-3. **Model-Specific Guidance:** Tailors the optimized prompt structure depending on the target model selected (e.g., Claude, GPT, Gemini, or Local).
-4. **Iterative Refinement:** Allows users to refine prompts iteratively, analyzing the differences in a clean word-diff view.
-5. **Comparison Test Bench:** Runs a before/after comparison test against both the raw prompt and the optimized prompt in parallel using live completion APIs.
+Test Bench runs both prompts on one model and records your preference locally. See [the methodology](docs/methodology.md) for limitations and repeatable local experiments.
 
 ---
 
@@ -92,7 +85,9 @@ functions/api/optimize-prompt/test.js       POST — test run comparison endpoin
 functions/api/transcribe.js                 POST — Groq Whisper audio transcription fallback
 functions/api/event.js                      POST — anonymous Analytics Engine event ingestion
 functions/api/stats.js                      GET — token-gated analytics dashboard (STATS_TOKEN)
-functions/_lib/optimizer.js                 Shared prompt-building & LLM provider execution logic
+functions/_lib/optimizer.js                 Provider capabilities, routing and completion handling
+functions/_lib/engine.js                    Editing policy, output validation and review decisions
+tests/evals/                                Evaluation cases, v1 baseline and local experiment runner
 docs/                                       User manual, methodology, model guide, FAQ/security, privacy policy, and DESIGN.md
 tests/unit.js                               Unit tests (run via `npm test`)
 tests/functional.spec.ts                    Playwright browser tests (run via `npx playwright test`)
@@ -109,6 +104,8 @@ We welcome contributions to Promptimizer! Here are some ways you can help:
 - **Bug Fixes:** Submit pull requests for issues found in either the frontend or backend Pages Functions.
 
 ### Run Tests
+
+Run `npm run eval` for offline case validation and `npx playwright test tests/engine.spec.ts` for isolated browser checks. The older functional suite targets the live site.
 Ensure all unit tests pass before submitting a PR:
 ```bash
 npm test

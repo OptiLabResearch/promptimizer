@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Promptimizer - Perfect AI Prompts in Seconds</title>
-<meta name="description" content="Optimize raw prompts into structured, highly effective instruction sets for Claude, ChatGPT, Gemini, and other LLMs. Includes chain-of-thought, XML, and few-shot controls.">
+<meta name="description" content="Improve prompts for chat, coding, research and AI agents. Check missing context, refine instructions and compare results with Promptimizer Engine v2.">
 <meta name="keywords" content="prompt engineering, promptimizer, AI prompt generator, ChatGPT prompts, Claude prompts, prompt builder, optimize prompts, prompt structure">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://promptimizer.optiqo.dev/">
@@ -17,7 +17,7 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://promptimizer.optiqo.dev/">
 <meta property="og:title" content="Promptimizer - Perfect AI Prompts in Seconds">
-<meta property="og:description" content="Optimize raw prompts into structured, highly effective instruction sets for Claude, ChatGPT, Gemini, and other LLMs. Includes chain-of-thought, XML, and few-shot controls.">
+<meta property="og:description" content="Improve prompts for chat, coding, research and AI agents. Check missing context, refine instructions and compare results with Promptimizer Engine v2.">
 <meta property="og:image" content="https://promptimizer.optiqo.dev/og-image.png">
 <meta property="og:image:alt" content="Promptimizer - A clean, professional web application interface for structuring and optimizing AI prompts.">
 <meta property="og:site_name" content="Promptimizer">
@@ -26,7 +26,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:url" content="https://promptimizer.optiqo.dev/">
 <meta name="twitter:title" content="Promptimizer - Perfect AI Prompts in Seconds">
-<meta name="twitter:description" content="Optimize raw prompts into structured, highly effective instruction sets for Claude, ChatGPT, Gemini, and other LLMs. Includes chain-of-thought, XML, and few-shot controls.">
+<meta name="twitter:description" content="Improve prompts for chat, coding, research and AI agents. Check missing context, refine instructions and compare results with Promptimizer Engine v2.">
 <meta name="twitter:image" content="https://promptimizer.optiqo.dev/og-image.png">
 
 <!-- JSON-LD Structured Data -->
@@ -50,7 +50,7 @@
     "priceCurrency": "USD"
   },
   "featureList": [
-    "Chain-of-thought prompting toggle",
+    "Task-specific verification guidance",
     "XML formatting tags",
     "Few-shot examples insertion",
     "Before/after prompt testing",
@@ -290,7 +290,7 @@
   }
   .clear-btn:hover { color: var(--text-mid); }
 
-  .raw-prompt-body { flex: 1; min-height: 0; }
+  .raw-prompt-body { flex: 1; min-height: 86px; }
 
   #rawPrompt {
     width: 100%;
@@ -348,6 +348,7 @@
   }
 
   .options-body {
+    overflow-y: auto; min-height: 0; max-height: 48dvh; grid-auto-rows: max-content;
     padding: 16px 20px;
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -358,6 +359,14 @@
     border-bottom-right-radius: 7px;
   }
 
+  .engine-controls { grid-column: 1 / -1; border: 0; padding: 0; min-width: 0; margin: 0; }
+  .engine-controls label, .engine-select { min-height: 44px; }
+  .engine-select { font: inherit; max-width: 100%; width: 100%; }
+  .engine-feedback { font-size: 14px; color: var(--text-mid); line-height: 1.55; margin: 0 0 16px; overflow-wrap: anywhere; }
+  .engine-feedback summary { cursor: pointer; font-weight: 600; color: var(--accent-deep); padding: 10px 0; }
+  .engine-feedback p { white-space: pre-wrap; margin: 4px 0 12px; }
+  .engine-controls .technique-item { line-height: 1.35; }
+  .engine-controls input { flex-shrink: 0; }
   .options-body.collapsed { display: none; }
 
   .field-label {
@@ -2224,9 +2233,24 @@
           <span class="options-chevron" id="optionsChevron">▼</span>
         </button>
         <div class="options-body" id="optionsBody">
+          <div class="field span-2">
+            <label class="field-label" for="intendedUse">Intended use</label>
+            <select class="form-select engine-select" id="intendedUse">
+              <option value="auto">Auto-detect</option>
+              <option value="chat">Chat assistant</option>
+              <option value="coding">Coding agent</option>
+              <option value="research">Research agent</option>
+              <option value="agent">Autonomous agent</option>
+              <option value="system">System instructions</option>
+              <option value="template">Reusable template</option>
+              <option value="agents">AGENTS.md</option>
+              <option value="claude">CLAUDE.md</option>
+              <option value="skill">SKILL.md</option>
+            </select>
+          </div>
 
           <div class="field">
-            <span class="field-label">Style <span class="info-dot tooltip-trigger" tabindex="0">i<span class="tooltip-bubble" role="tooltip">How verbose the optimized prompt is. Concise = minimal instructions; Balanced = even mix of clarity and detail; Detailed = exhaustive constraints and context.</span></span></span>
+            <span class="field-label">Style <span class="info-dot tooltip-trigger" tabindex="0">i<span class="tooltip-bubble" role="tooltip">How verbose the optimized prompt is. Concise = minimal instructions; Balanced = even mix of clarity and detail; Detailed clarifies relevant constraints and edge cases.</span></span></span>
             <div class="segmented" data-group="style">
               <button data-value="concise">Concise</button>
               <button data-value="balanced" class="active">Balanced</button>
@@ -2235,7 +2259,7 @@
           </div>
 
           <div class="field">
-            <span class="field-label">Quality <span class="info-dot tooltip-trigger" tabindex="0">i<span class="tooltip-bubble" role="tooltip">Standard = one optimization pass. Deep = two passes — the model critiques its own draft and improves it. Slower but better.</span></span></span>
+            <span class="field-label">Quality <span class="info-dot tooltip-trigger" tabindex="0">i<span class="tooltip-bubble" role="tooltip">Standard = one optimization pass. Deep = two passes — the model reviews its draft and can keep it unchanged. Takes longer.</span></span></span>
             <div class="segmented" data-group="quality">
               <button data-value="standard" class="active">Standard</button>
               <button data-value="deep">Deep ⟳ slower</button>
@@ -2243,7 +2267,7 @@
           </div>
 
           <div class="field span-2">
-            <span class="field-label">Optimize for <span class="info-dot tooltip-trigger" tabindex="0">i<span class="tooltip-bubble" role="tooltip">Different models read prompts differently — Claude prefers XML tags, GPT prefers markdown; this tailors the rewrite.</span></span></span>
+            <span class="field-label">Optimize for <span class="info-dot tooltip-trigger" tabindex="0">i<span class="tooltip-bubble" role="tooltip">Tailor wording to the destination model. Choose the model that performs the rewrite in API settings.</span></span></span>
             <div class="segmented" data-group="target">
               <button data-value="generic" class="active">Generic</button>
               <button data-value="claude">Claude</button>
@@ -2253,18 +2277,24 @@
             </div>
           </div>
 
-          <div class="field span-2">
-            <span class="field-label">Techniques</span>
+          <fieldset class="engine-controls span-2">
+            <legend class="field-label">Techniques</legend>
             <div class="techniques-grid">
-              <label class="technique-item"><input type="checkbox" data-technique="cot"><span class="tooltip-trigger" tabindex="0">Chain-of-thought<span class="tooltip-bubble" role="tooltip">Instructs the model to reason step-by-step before answering. Best for logic, math and multi-step tasks.</span></span></label>
-              <label class="technique-item"><input type="checkbox" data-technique="few-shot"><span class="tooltip-trigger" tabindex="0">Few-shot examples<span class="tooltip-bubble" role="tooltip">Adds worked input→output example pairs so the model imitates the exact format.</span></span></label>
-              <label class="technique-item"><input type="checkbox" data-technique="xml"><span class="tooltip-trigger" tabindex="0">XML structure<span class="tooltip-bubble" role="tooltip">Wraps sections in XML tags (e.g. &lt;context&gt;). Improves reliability, especially with Claude.</span></span></label>
-              <label class="technique-item"><input type="checkbox" data-technique="placeholders"><span class="tooltip-trigger" tabindex="0">Variable placeholders<span class="tooltip-bubble" role="tooltip">Inserts {{variables}} so the prompt becomes a reusable template.</span></span></label>
+              <label class="technique-item"><input type="checkbox" data-technique="verify">Reasoning &amp; verification</label>
+              <label class="technique-item"><input type="checkbox" data-technique="few-shot">Few-shot examples</label>
+              <label class="technique-item"><input type="checkbox" data-technique="xml">XML structure</label>
+              <label class="technique-item"><input type="checkbox" data-technique="placeholders">Variable placeholders</label>
+              <label class="technique-item"><input type="checkbox" data-technique="voice">Preserve original style</label>
+              <label class="technique-item"><input type="checkbox" data-technique="gaps">Identify missing context</label>
+              <label class="technique-item"><input type="checkbox" data-technique="acceptance">Acceptance criteria</label>
+              <label class="technique-item"><input type="checkbox" data-technique="boundaries">Agent boundaries</label>
+              <label class="technique-item"><input type="checkbox" data-technique="sources">Source grounding</label>
+              <label class="technique-item"><input type="checkbox" data-technique="structured">Structured output</label>
+              <label class="technique-item"><input type="checkbox" data-technique="trim">Remove redundancy</label>
             </div>
-          </div>
-
+            <label class="technique-item"><input type="checkbox" id="healthCheck">Include Prompt Health assessment</label>
+          </fieldset>
         </div>
-
 
         <div class="raw-prompt-footer">
           <button class="cta-btn" id="optimizeBtn" disabled>✦ Optimize prompt</button>
@@ -2283,7 +2313,7 @@
               <button data-view="outline">Outline</button>
             </div>
             <div class="dev-menu-container">
-              <button class="menu-btn" id="devMenuBtn">⋯</button>
+              <button class="menu-btn" id="devMenuBtn" aria-label="Prompt tools">⋯</button>
               <div class="dev-menu" id="devMenu">
                 <div class="dev-menu-header">Developer tools</div>
                 <button id="testBenchBtn">⚖ Test it (A/B bench)</button>
@@ -2315,6 +2345,7 @@
             <div class="skeleton-bar"></div>
             <div class="skeleton-bar"></div>
           </div>
+          <div id="engineFeedback" class="engine-feedback" role="status"></div>
           <div id="prettyView" style="display:none;"></div>
           <div id="rawView" class="mono" style="display:none; white-space:pre-wrap; font-size:13px; line-height:1.7;"></div>
           <div id="outlineView" style="display:none;"></div>
@@ -2368,12 +2399,22 @@
     </div>
     <div class="bench-body">
       <div>
-        <span class="field-label" style="margin-bottom:0;">Test input (optional)</span>
+        <label class="field-label" for="benchModel">Comparison model</label>
+        <select class="form-select engine-select" id="benchModel">
+          <option value="">Current API settings</option>
+          <option value="google/gemini-3.5-flash">Hosted Gemini 3.5 Flash</option>
+          <option value="google/gemini-3.1-flash-lite">Hosted Gemini 3.1 Flash-Lite</option>
+          <option value="groq/openai/gpt-oss-120b">Hosted GPT-OSS 120B</option>
+        </select>
+        <label class="field-label" for="benchLimit">Maximum output tokens per answer</label>
+        <select class="form-select engine-select" id="benchLimit"><option>1000</option><option selected>4000</option><option>8000</option></select>
+        <label class="field-label" for="benchInput">Test input (optional)</label>
         <div class="bench-hint">Sample data merged into both prompts before running.</div>
         <textarea class="bench-input" id="benchInput" rows="3"></textarea>
       </div>
       <button class="bench-run" id="benchRun">Run comparison</button>
-      <div class="bench-error" id="benchError"></div>
+      <div class="bench-error" id="benchError" role="alert"></div>
+      <button class="bench-pick" id="benchTie" aria-pressed="false" disabled>Record a tie</button>
       <div class="bench-card" id="benchCardA">
         <div class="bench-card-header">
           <span class="bench-card-title">A · Original prompt</span>
@@ -2389,7 +2430,7 @@
         <div class="bench-card-body" id="benchBodyB">Run a comparison to see the response.</div>
       </div>
     </div>
-    <div class="bench-footer">Winner is saved to your library with the test attached.</div>
+    <div class="bench-footer">Your choice and both responses are saved in your library.</div>
   </aside>
 
   <div class="modal-scrim" id="settingsModal" role="dialog" aria-modal="true" aria-label="API settings" aria-hidden="true">
@@ -2581,26 +2622,9 @@
           </div>
           <div class="guide-tab-content" id="guideTab_methodology" style="display: none;">
             <h1>Methodology: How to Prompt-Optimize</h1>
-            <p>Promptimizer applies a strict set of 2026-era prompt-engineering rules to rewrite prompts. These guidelines are compiled directly from research by Anthropic, OpenAI, and Google.</p>
-
-            <h2>Core Optimization Principles</h2>
-            <ol>
-              <li><strong>Outcome-First Architecture</strong><br>Define what "done" looks like rather than micromanaging every step. Specify the expected outcome, success criteria, hard constraints, and output shape. Avoid prescribing procedures unless a compliance framework or fixed pipeline strictly requires it.</li>
-              <li><strong>Structured Anatomy</strong><br>Organize the prompt into clearly labeled sections using markdown <code>##</code> headers:
-                <ul>
-                  <li><code>## Role</code>: Define the persona and baseline capabilities.</li>
-                  <li><code>## Context</code>: Set the background information and domain.</li>
-                  <li><code>## Task</code>: Detail the primary objective.</li>
-                  <li><code>## Constraints</code>: Establish hard boundaries and rules.</li>
-                  <li><code>## Output Format</code>: Dictate the exact response structure.</li>
-                </ul>
-              </li>
-              <li><strong>Data/Instruction Separation</strong><br>Delineate input data and reference documents clearly from instructions using XML tags (e.g., <code>&lt;document&gt;</code>, <code>&lt;example&gt;</code>) or markdown blockquotes. Keep reference materials at the top, and put query and instructions at the bottom.</li>
-              <li><strong>Output Contracts</strong><br>Instead of soft requests like "be concise" or "output JSON", write strict format specifications. Provide explicit schemas, templates, or hard limits (e.g., "Output ≤ 3 bullet points").</li>
-              <li><strong>Decision Rules Over Absolutes</strong><br>Reserve words like "ALWAYS" and "NEVER" for absolute system invariants. For typical judgment calls, use conditional logic (e.g., "If X is present, perform Y; otherwise, skip to Z").</li>
-              <li><strong>High Signal, Low Noise</strong><br>Eliminate conversational boilerplate, polite filler, and generic statements (e.g., "Please act as a world-class expert"). Every token in the prompt must serve a functional purpose.</li>
-              <li><strong>Negative Constraints &amp; Outs</strong><br>Provide anti-hallucination exits like "If you are unsure or the data is missing, output 'N/A' — never make up details".</li>
-            </ol>
+            <p>Engine v2 infers the task and complexity. A clear request may stay unchanged. Complex tasks can gain relevant sections, boundaries and verification criteria.</p>
+            <p>The editor preserves explicit requirements, language and variables. It flags important gaps separately so you can supply context through Refine. Check the result before use.</p>
+            <p>Deep reviews the draft with the same options and attachment. If review fails, you keep the first draft.</p>
           </div>
           <div class="guide-tab-content" id="guideTab_models" style="display: none;">
             <h1>Recommended Models &amp; Providers</h1>
@@ -2646,38 +2670,17 @@
 
             <h2>Configuration Controls</h2>
             <ul>
-              <li><strong>Target Model:</strong> Select the specific LLM architecture you plan to use the optimized prompt on (Generic, Claude, GPT, Gemini, or Small Local).
-                <ul>
-                  <li><em>Claude:</em> Delimits data with XML tags (e.g. <code>&lt;task&gt;</code>) and structures prompts for Anthropic's long-context window.</li>
-                  <li><em>GPT:</em> Favors clean markdown headers and bulleted lists.</li>
-                  <li><em>Gemini:</em> Uses structured markdown sections designed for Google's reasoning engines.</li>
-                  <li><em>Small Local:</em> Rewrites prompts to be simpler and more direct, avoiding complex nesting that small models fail to follow.</li>
-                </ul>
-              </li>
-              <li><strong>Length:</strong> Choose from <strong>Concise</strong> (keep it short and tight), <strong>Standard</strong> (moderate expansion), or <strong>Full</strong> (exhaustive context, rules, and safety nets).</li>
-              <li><strong>Strength:</strong> Adjusts the structural rewrite behavior.
-                <ul>
-                  <li><em>Concise:</em> Focuses solely on eliminating fluff and organizing core instructions.</li>
-                  <li><em>Balanced:</em> Standard balance of structural formatting and instruction expansion.</li>
-                  <li><em>Detailed:</em> Heavily annotates constraints, edge cases, and safety instructions.</li>
-                </ul>
-              </li>
-              <li><strong>Techniques:</strong>
-                <ul>
-                  <li><em>Chain of Thought (CoT):</em> Instructs the model to output step-by-step reasoning. Auto-disabled for reasoning-native models (which use thinking API budgets).</li>
-                  <li><em>Few-shot:</em> Includes empty placeholders for positive and negative examples to guide the model.</li>
-                  <li><em>XML Tags:</em> Explicitly structures sections with XML tags.</li>
-                  <li><em>Placeholders:</em> Converts variables in the raw prompt to <code>{{variable}}</code> syntax.</li>
-                </ul>
-              </li>
+              <li>Intended use adapts the rewrite to chat, agents, persistent instructions or reusable templates.</li>
+              <li>Style controls detail. The target model guides wording independently of your API provider.</li>
+              <li>Techniques add compatible preferences. Verification requests evidence or checks. XML controls structure. Structured output describes the answer format.</li>
+              <li>Prompt Health adds a qualitative review outside the copyable prompt.</li>
             </ul>
 
             <h2>Workflow Actions</h2>
             <ul>
               <li><strong>Optimize:</strong> Sends your prompt to the selected Engine to restructure, rewrite, and format.</li>
-              <li><strong>Critique:</strong> Performs an audit of your raw prompt across four criteria (Outcome Clarity, Structure, Output Contract, Robustness) and scores each 1-10, with the top 3 recommended fixes.</li>
               <li><strong>Refine:</strong> Modify your optimized prompt iteratively by giving natural language instructions (e.g. "Add a constraints section for security" or "Make the tone friendlier").</li>
-              <li><strong>Test Bench:</strong> Opens a split-screen view. You can enter test variables, run both the original and optimized prompts side-by-side, and view a verdict comparing their outputs.</li>
+              <li><strong>Test Bench:</strong> Opens a split-screen view. You can enter test variables, run both the original and optimized prompts side-by-side, and choose a winner or record a tie. Use API settings for your own model or select a hosted model in Test Bench.</li>
             </ul>
 
             <h2>Management &amp; Sharing</h2>
@@ -2910,6 +2913,7 @@
         style: 'balanced',
         quality: 'standard',
         target: 'generic',
+        intendedUse: 'auto', health: false,
         techniques: []
       };
 
@@ -2924,6 +2928,25 @@
           if (key) state[key] = btn.getAttribute('data-value');
         });
       });
+
+      var intendedUse = document.getElementById('intendedUse');
+      var healthCheck = document.getElementById('healthCheck');
+      intendedUse.onchange = function () { state.intendedUse = intendedUse.value; };
+      healthCheck.onchange = function () { state.health = healthCheck.checked; };
+      var resultOptions, resultImage, resultInput;
+
+      function snapshotOptions() {
+        return Object.assign({}, state, { techniques: state.techniques.slice() });
+      }
+
+      function engineFields(options, image) {
+        return {
+          strength: options.style, length: mapLength(options.style), depth: options.quality,
+          target_model: mapTarget(options.target), techniques: options.techniques.map(mapTechnique),
+          intended_use: options.intendedUse, health: options.health,
+          ...(image ? { image: image.dataUrl } : {})
+        };
+      }
 
       // ---------- Technique checkboxes ----------
       document.querySelectorAll('[data-technique]').forEach(function (checkbox) {
@@ -3001,7 +3024,7 @@
       var ocrInProgress = false;
 
       function updateInputState() {
-        if (typeof status !== 'undefined' && status === 'loading') return;
+        if (status === 'loading' || status === 'streaming' || (refineSubmitBtn && refineSubmitBtn.disabled)) return;
         var len = rawPrompt.value.length;
         charCount.textContent = len + ' / ' + MAX_LEN;
         if (ocrInProgress) {
@@ -3621,7 +3644,7 @@
         if (data.usage && (data.usage.total_tokens || (data.usage.prompt_tokens && data.usage.completion_tokens))) {
           totalTokens = data.usage.total_tokens || (data.usage.prompt_tokens + data.usage.completion_tokens);
         } else {
-          var promptLength = rawPrompt.value ? rawPrompt.value.length : 0;
+          var promptLength = (resultInput || rawPrompt.value).length;
           var optLength = data.optimized_prompt ? data.optimized_prompt.length : 0;
           totalTokens = Math.round((promptLength + optLength) / 4);
           isEstimated = true;
@@ -3693,6 +3716,25 @@
 
       // ---------- Output body view state ----------
       function renderOutputBody() {
+        var feedback = document.getElementById('engineFeedback');
+        feedback.hidden = status !== 'done' || !currentResult;
+        if (!feedback.hidden && feedback.result !== currentResult) {
+          feedback.result = currentResult;
+          feedback.replaceChildren();
+          var review = { kept: 'Deep review kept the first draft.', revised: 'Deep review revised the draft.', unavailable: 'Review unavailable. Showing the first draft.' };
+          if (review[currentResult.review]) feedback.textContent = review[currentResult.review];
+          [['missing_context', 'Missing context'], ['health', 'Prompt Health']].forEach(function (item) {
+            if (!currentResult[item[0]]) return;
+            var details = document.createElement('details');
+            var summary = document.createElement('summary');
+            summary.textContent = item[1];
+            var note = document.createElement('p');
+            note.textContent = currentResult[item[0]];
+            details.open = item[0] === 'missing_context';
+            details.append(summary, note);
+            feedback.appendChild(details);
+          });
+        }
         emptyState.style.display = status === 'idle' ? 'flex' : 'none';
         // Show skeleton only during buffered load (deep mode); streaming uses rawView directly
         skeletonLoader.style.display = status === 'loading' ? 'flex' : 'none';
@@ -3755,7 +3797,7 @@
         while ((m = headerRe.exec(text)) !== null) {
           sections.push({ title: m[1].trim(), start: headerRe.lastIndex });
         }
-        if (!sections.length) {
+        if (!sections.length || text.slice(0, text.indexOf("## ")).trim()) {
           var body = document.createElement('div');
           body.className = 'pretty-section-body';
           body.textContent = text;
@@ -3787,21 +3829,6 @@
       }
 
       // ---------- Outline (5a) ----------
-      // Per-section rows are derived from the real result: section name +
-      // prompt text come from the `optimized_prompt` markdown's '## ' headers
-      // (same parser as renderPretty); the rationale/summary come from the
-      // `explanation` bullet list, where each bullet is required (see
-      // buildOptimizePrompt in optimizer.js) to start with the bold section
-      // name it applies to, e.g. "**Role**: ...".
-      var OUTLINE_FIXTURE = [
-        {
-          name: 'Optimized prompt',
-          summary: 'The model did not return labeled sections for this result.',
-          promptText: '',
-          rationale: 'See the explanation summary above for what changed.'
-        }
-      ];
-
       function parseExplanationBullets(text) {
         var bullets = [];
         if (!text) return bullets;
@@ -3831,7 +3858,9 @@
         while ((m = headerRe.exec(text)) !== null) {
           rawSections.push({ title: m[1].trim(), start: headerRe.lastIndex });
         }
-        if (!rawSections.length) return null;
+        if (!rawSections.length || text.slice(0, text.indexOf("## ")).trim()) {
+          return [{ name: 'Prompt', summary: 'Full text', promptText: text, rationale: result.explanation || '' }];
+        }
 
         var bullets = parseExplanationBullets(result && result.explanation);
 
@@ -3856,7 +3885,7 @@
 
       function renderOutline() {
         outlineView.innerHTML = '';
-        var sections = (currentResult && buildOutlineSections(currentResult)) || OUTLINE_FIXTURE;
+        var sections = currentResult ? buildOutlineSections(currentResult) : [];
 
         if (currentResult && currentResult.explanation) {
           var summaryCard = document.createElement('div');
@@ -3878,7 +3907,7 @@
         var meta = document.createElement('div');
         meta.className = 'outline-meta';
         var metaLeft = document.createElement('span');
-        metaLeft.textContent = sections.length + ' sections enhanced · expand a row for details';
+        metaLeft.textContent = sections.length + (sections.length === 1 ? ' section' : ' sections') + ' · expand for details';
         var metaToggle = document.createElement('button');
         metaToggle.type = 'button';
         metaToggle.className = 'outline-expand-all';
@@ -4093,22 +4122,12 @@
         startProgressBar();
         optimizeAnotherBtn.style.display = 'none';
 
-        var options = {
-          style: state.style,
-          quality: state.quality,
-          target: state.target,
-          techniques: state.techniques.slice()
-        };
-
+        var options = snapshotOptions();
+        resultImage = attachedImage;
         var payload = {
           prompt: promptText,
-          strength: state.style,
-          length: mapLength(state.style),
-          depth: state.quality,
-          target_model: mapTarget(state.target),
-          techniques: state.techniques.map(mapTechnique),
+          ...engineFields(options, resultImage),
           cf_turnstile_response: turnstileToken,
-          ...(attachedImage ? { image: attachedImage.dataUrl } : {}),
           ...providerFields()
         };
 
@@ -4194,7 +4213,10 @@
 
                 if (eventLine === 'chunk' && evt.text) {
                   accumulated += evt.text;
-                  rawView.textContent = accumulated;
+                  var partial = /"optimized_prompt"\s*:\s*"((?:[^"\\]|\\.)*)/.exec(accumulated);
+                  if (partial) {
+                    try { rawView.textContent = JSON.parse('"' + partial[1] + '"'); } catch (e) { /* incomplete escape */ }
+                  }
                 } else if (eventLine === 'reset') {
                   accumulated = '';
                   rawView.textContent = '';
@@ -4202,12 +4224,7 @@
                   finished = true;
                   status = 'done';
                   setCtaLoading(false);
-                  var data = {
-                    ok: true,
-                    optimized_prompt: evt.optimized_prompt || '',
-                    explanation: evt.explanation || '',
-                    model: evt.model || ''
-                  };
+                  var data = Object.assign({ ok: true }, evt);
                   handleOptimizeSuccess(promptText, options, data);
                   try { reader.cancel(); } catch (cancelErr) {}
                   return; // stop reading
@@ -4255,6 +4272,8 @@
         resetMainTurnstile();
         finishProgressBar();
         var elapsed = (Date.now() - optimizeStartTime) / 1000;
+        resultOptions = options;
+        resultInput = promptText;
         currentResult = data;
         status = 'done';
         setCtaLoading(false);
@@ -4308,12 +4327,7 @@
         saveBtn.classList.toggle('saved', saved);
         saveBtn.textContent = saved ? '★ Saved' : '★ Save';
         if (saved) {
-          libraryEntryId = addToLibrary(rawPrompt.value, {
-            style: state.style,
-            quality: state.quality,
-            target: state.target,
-            techniques: state.techniques.slice()
-          }, currentResult);
+          libraryEntryId = addToLibrary(resultInput, resultOptions, currentResult);
         } else if (libraryEntryId) {
           removeFromLibrary(libraryEntryId);
           libraryEntryId = null;
@@ -4325,6 +4339,8 @@
         rawPrompt.value = '';
         status = 'idle';
         currentResult = null;
+        resultImage = null;
+        clearAttachedImage();
         libraryEntryId = null;
         prettyView.innerHTML = '';
         rawView.textContent = '';
@@ -4363,7 +4379,10 @@
 
       function openBench() {
         benchOpen = true;
-        benchEngine.textContent = engineChip.textContent.replace(/^●\s*/, '');
+        setBenchError('');
+        benchEngine.textContent = resultOptions ? "Target preference · " + resultOptions.target : "Optimize a prompt first";
+        bench.responseA = bench.responseB = null;
+        benchBodyA.textContent = benchBodyB.textContent = 'Run a comparison to see the response.';
         benchScrim.classList.add('open');
         benchPanel.classList.add('open');
         benchPanel.setAttribute('aria-hidden', 'false');
@@ -4375,6 +4394,13 @@
 
       function closeBench() {
         benchOpen = false;
+        if (benchAbortController) {
+          benchRequestId++;
+          benchAbortController.abort();
+          benchAbortController = null;
+          benchRun.disabled = false;
+          benchRun.textContent = 'Run comparison';
+        }
         benchScrim.classList.remove('open');
         benchPanel.classList.remove('open');
         benchPanel.setAttribute('aria-hidden', 'true');
@@ -4392,12 +4418,22 @@
         return promptText + '\n\n---\nInput data:\n' + testInput;
       }
 
+      var benchTie = document.getElementById('benchTie');
+      benchTie.onclick = function () {
+        setWinner(bench.winner === 'tie' ? null : 'tie');
+        saveWinnerToLibrary();
+      };
+
       function setWinner(which) {
+        benchTie.disabled = !bench.responseA || !bench.responseB;
+        benchTie.setAttribute('aria-pressed', String(which === 'tie'));
+        benchTie.textContent = which === 'tie' ? '✓ Tie' : 'Record a tie';
         bench.winner = which;
         [{ card: benchCardA, key: 'A' }, { card: benchCardB, key: 'B' }].forEach(function (c) {
           var isWinner = which === c.key;
           c.card.classList.toggle('winner', isWinner);
           var pill = c.card.querySelector('.bench-pick');
+          pill.disabled = benchTie.disabled;
           pill.textContent = isWinner ? '✓ Winner' : 'Pick winner';
         });
       }
@@ -4406,12 +4442,7 @@
         if (benchLibraryEntryId) removeFromLibrary(benchLibraryEntryId);
         benchLibraryEntryId = null;
         if (!bench.winner || !currentResult) return;
-        benchLibraryEntryId = addToLibrary(rawPrompt.value, {
-          style: state.style,
-          quality: state.quality,
-          target: state.target,
-          techniques: state.techniques.slice()
-        }, currentResult);
+        benchLibraryEntryId = addToLibrary(resultInput, resultOptions, currentResult);
         var list = readList(LIBRARY_KEY);
         var entry = list.filter(function (e) { return e.id === benchLibraryEntryId; })[0];
         if (entry) {
@@ -4419,6 +4450,7 @@
             input: bench.input,
             original_output: bench.responseA,
             optimized_output: bench.responseB,
+            model: bench.model, original_truncated: bench.cutA, optimized_truncated: bench.cutB,
             winner: bench.winner
           };
           writeList(LIBRARY_KEY, list);
@@ -4437,7 +4469,7 @@
       var benchRequestId = 0;
 
       benchRun.addEventListener('click', function () {
-        var promptText = rawPrompt.value.trim();
+        var promptText = resultInput;
         var optimizedText = currentResult && currentResult.optimized_prompt;
         if (!promptText || !optimizedText) {
           setBenchError('Optimize a prompt first — the bench compares your raw prompt against the optimized one.');
@@ -4447,6 +4479,7 @@
         track('test_both_run');
 
         setBenchError('');
+        bench.responseA = bench.responseB = null;
         bench.input = benchInput.value.trim();
         setWinner(null);
         benchRun.disabled = true;
@@ -4472,6 +4505,9 @@
           turnstileToken = turnstile.getResponse(mainTurnstileWidgetId);
         }
 
+        var comparison = document.getElementById('benchModel').value;
+        var split = comparison.indexOf('/');
+        var route = comparison ? { provider: comparison.slice(0, split), model: comparison.slice(split + 1) } : providerFields();
         fetch('/api/optimize-prompt/test', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -4479,7 +4515,8 @@
             original: mergeTestInput(promptText, bench.input),
             optimized: mergeTestInput(optimizedText, bench.input),
             cf_turnstile_response: turnstileToken,
-            ...providerFields()
+            max_tokens: Number(document.getElementById('benchLimit').value),
+            ...route
           }),
           signal: signal
         })
@@ -4493,8 +4530,13 @@
             if (!data || !data.ok) throw new Error((data && data.error) || 'Comparison failed.');
             bench.responseA = data.original_output || '';
             bench.responseB = data.optimized_output || '';
-            benchBodyA.textContent = bench.responseA;
-            benchBodyB.textContent = bench.responseB;
+            bench.model = data.model;
+            benchEngine.textContent = data.model || 'Comparison complete';
+            bench.cutA = !!data.original_truncated;
+            bench.cutB = !!data.optimized_truncated;
+            benchBodyA.textContent = (bench.cutA ? 'Output truncated\n\n' : '') + bench.responseA;
+            benchBodyB.textContent = (bench.cutB ? 'Output truncated\n\n' : '') + bench.responseB;
+            setWinner(null);
           })
           .catch(function (err) {
             clearTimeout(timeoutId);
@@ -4661,6 +4703,15 @@
           header.appendChild(nameSpan);
           header.appendChild(dateSpan);
           el.appendChild(header);
+
+          if (item.test) {
+            var verdict = document.createElement('div');
+            verdict.className = 'bench-hint';
+            verdict.textContent = ({ A: 'Original won', B: 'Optimized won', tie: 'Tie' }[item.test.winner] || 'Comparison') +
+              (item.test.model ? ' · ' + item.test.model : '') +
+              (item.test.original_truncated || item.test.optimized_truncated ? ' · Truncated' : '');
+            el.appendChild(verdict);
+          }
 
           var tagsDiv = document.createElement('div');
           tagsDiv.className = 'lib-item-tags';
@@ -4901,7 +4952,7 @@
             if (item.options && Array.isArray(item.options.techniques) && item.options.techniques.length > 0) {
               var techNames = item.options.techniques.map(function(t) {
                 if (t === 'fewshot' || t === 'few-shot') return 'Few-shot';
-                if (t === 'cot') return 'CoT';
+                if (t === 'cot' || t === 'verify') return 'Verification';
                 if (t === 'xml') return 'XML';
                 if (t === 'placeholders') return 'Vars';
                 return t;
@@ -4945,10 +4996,12 @@
 
       function restoreOptions(options) {
         if (!options) return;
-        state.style = options.style || 'balanced';
+        state.intendedUse = intendedUse.value = options.intendedUse || 'auto';
+        state.health = healthCheck.checked = !!options.health;
+        state.style = options.style === 'refined' ? 'balanced' : options.style || 'balanced';
         state.quality = options.quality || 'standard';
         state.target = options.target || 'generic';
-        state.techniques = Array.isArray(options.techniques) ? options.techniques.slice() : [];
+        state.techniques = Array.isArray(options.techniques) ? options.techniques.map(function (t) { return t === 'cot' ? 'verify' : t; }) : [];
 
         document.querySelectorAll('.segmented').forEach(function (group) {
           var key = group.getAttribute('data-group');
@@ -4971,6 +5024,10 @@
 
         restoreOptions(entry.options);
 
+        resultImage = null;
+        clearAttachedImage();
+        resultInput = entry.input;
+        resultOptions = snapshotOptions();
         currentResult = entry.result;
         status = 'done';
 
@@ -5062,7 +5119,7 @@
         var diffBtn = document.getElementById('diffBtn');
 
         if (diffModeOn) {
-          var original = rawPrompt.value;
+          var original = resultInput;
           var optimized = currentResult.optimized_prompt;
           var aWords = original.split(/\s+/).length;
           var bWords = optimized.split(/\s+/).length;
@@ -5238,9 +5295,10 @@
 
         if (format === 'markdown') {
           blobContent = '# Optimized Prompt\n\n' + text + '\n\n## Metadata\n' +
-            '- **Target Model**: ' + (state.target || 'generic') + '\n' +
-            '- **Style**: ' + (state.style || 'balanced') + '\n' +
-            '- **Quality**: ' + (state.quality || 'standard') + '\n' +
+            '- **Target Model**: ' + (resultOptions.target || 'generic') + '\n' +
+            '- **Intended use**: ' + resultOptions.intendedUse + '\n' +
+            '- **Style**: ' + (resultOptions.style || 'balanced') + '\n' +
+            '- **Quality**: ' + (resultOptions.quality || 'standard') + '\n' +
             '- **Exported At**: ' + new Date().toLocaleString() + '\n';
           mimeType = 'text/markdown';
           fileExt = 'md';
@@ -5255,9 +5313,7 @@
             prompt: text,
             variables: variables,
             metadata: {
-              target: state.target,
-              style: state.style,
-              quality: state.quality,
+              ...resultOptions,
               timestamp: Date.now()
             }
           };
@@ -5301,8 +5357,11 @@
 
       function applyRefinement() {
         var instruction = refineInput.value.trim();
-        if (!instruction || status !== 'done' || !currentResult) return;
+        if (refineSubmitBtn.disabled || !instruction || status !== 'done' || !currentResult) return;
 
+        var refiningResult = currentResult;
+        var refineStart = Date.now();
+        optimizeBtn.disabled = true;
         refineSubmitBtn.disabled = true;
         refineSubmitBtn.textContent = 'Refining…';
         refineInput.disabled = true;
@@ -5313,7 +5372,8 @@
         }
 
         var payload = {
-          prompt: rawPrompt.value.trim(),
+          prompt: resultInput,
+          ...engineFields(resultOptions, resultImage === attachedImage ? resultImage : null),
           previous_prompt: currentResult.optimized_prompt,
           refinement_instruction: instruction,
           cf_turnstile_response: turnstileToken,
@@ -5330,7 +5390,9 @@
             var data = result.data;
             if (!data || !data.ok) throw new Error((data && data.error) || 'Refinement failed.');
             
+            if (currentResult !== refiningResult) return;
             currentResult = data;
+            showStats(data, (Date.now() - refineStart) / 1000);
             renderPretty(data.optimized_prompt);
             rawView.textContent = data.optimized_prompt || '';
             outlineExpanded = {};
@@ -5348,12 +5410,7 @@
             saveBtn.classList.remove('saved');
             saveBtn.textContent = '★ Save';
 
-            recordHistory(rawPrompt.value.trim(), {
-              style: 'refined',
-              quality: state.quality,
-              target: state.target,
-              techniques: state.techniques.slice()
-            }, data);
+            recordHistory(resultInput, resultOptions, data);
           })
           .catch(function (err) {
             alert((err && err.message) || 'Refinement failed.');
@@ -5361,6 +5418,7 @@
           .then(function () {
             resetMainTurnstile();
             refineSubmitBtn.disabled = false;
+            updateInputState();
             refineSubmitBtn.textContent = 'Refine';
             refineInput.disabled = false;
           });
@@ -5653,6 +5711,7 @@
 
       function clearAttachedImage() {
         attachedImage = null;
+        resultImage = null;
         if (imagePreview) imagePreview.style.display = 'none';
         if (imagePreviewThumb) imagePreviewThumb.src = '';
       }
@@ -5747,6 +5806,7 @@
         }
         var reader = new FileReader();
         reader.onload = function (evt) {
+          resultImage = null;
           attachedImage = { dataUrl: evt.target.result, name: file.name };
           if (imagePreviewThumb) imagePreviewThumb.src = attachedImage.dataUrl;
           if (imagePreviewName) imagePreviewName.textContent = file.name + ' (Extracting text...)';
