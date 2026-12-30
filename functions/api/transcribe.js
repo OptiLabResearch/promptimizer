@@ -1,4 +1,5 @@
-import { enforceByokRateLimit, RateLimitError } from "../_lib/optimizer.js";
+import { json, readBody, PayloadTooLargeError } from "../_lib/http.js";
+import { enforceHostedRateLimit, RateLimitError } from "../_lib/optimizer.js";
 
 const MAX_AUDIO_BYTES = 5 * 1024 * 1024; // 5 MB
 const GROQ_TRANSCRIBE_URL = "https://api.groq.com/openai/v1/audio/transcriptions";
@@ -12,16 +13,9 @@ function pickGroqKey(env) {
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
-function json(obj, status = 200) {
-  return new Response(JSON.stringify(obj), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}
-
 export async function onRequestPost({ request, env }) {
   try {
-    await enforceByokRateLimit(env, request);
+    await enforceHostedRateLimit(env, request);
   } catch (e) {
     if (e instanceof RateLimitError) {
       return json({ ok: false, error: "Too many requests — please slow down." }, 429);
@@ -35,8 +29,10 @@ export async function onRequestPost({ request, env }) {
 
   let form;
   try {
-    form = await request.formData();
+    const body = await readBody(request, MAX_AUDIO_BYTES + 64 * 1024);
+    form = await new Response(body, { headers: { "Content-Type": request.headers.get("content-type") || "" } }).formData();
   } catch (e) {
+    if (e instanceof PayloadTooLargeError) return json({ ok: false, error: "Audio file is too large (max 5 MB)." }, 413);
     return json({ ok: false, error: "Expected multipart/form-data with an audio file." }, 400);
   }
 
@@ -74,18 +70,19 @@ export async function onRequestPost({ request, env }) {
         Authorization: `Bearer ${apiKey}`,
       },
       body: upstreamForm,
-      signal: controller.signal,
+      signal: AbortSignal.any([request.signal, controller.signal]),
       redirect: "manual",
     });
 
     if (!resp.ok) {
-      const errText = await resp.text().catch(() => "");
-      console.error(`Transcription error (${resp.status}): ${errText.slice(0, 300)}`);
+      void resp.body?.cancel().catch(() => {});
+      console.warn(`Transcription provider HTTP ${resp.status}.`);
       return json({ ok: false, error: `Transcription service error (${resp.status}).` }, 502);
     }
 
     const data = await resp.json();
-    return json({ ok: true, text: String(data.text || "").trim() });
+    if (typeof data?.text !== "string") throw new Error("Missing transcript");
+    return json({ ok: true, text: data.text.trim() });
   } catch (e) {
     const isAbort = e && e.name === "AbortError";
     return json(

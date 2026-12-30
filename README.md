@@ -23,7 +23,7 @@ To try it, paste `Draft a polite email declining a meeting and ask for notes.` a
 ## 🛠️ Getting Started & Hosting Locally
 
 ### Prerequisites
-- **Node.js** (v18 or higher recommended)
+- **Node.js** 22.19 or later
 - A Cloudflare account (if deploying to Cloudflare Pages)
 
 ### Local Setup
@@ -54,6 +54,8 @@ In **API settings**, select **Use shared hosted key (if available)** or choose a
 
 ---
 
+Custom OpenAI-compatible endpoints require the site operator to configure a comma-separated list of exact HTTPS base URLs in `CUSTOM_PROVIDER_BASE_URLS`. Add it to `.dev.vars` locally or the Pages Functions configuration for a deployment. Only add endpoints you control or trust. Built-in provider URLs and the Cloudflare Workers AI OpenAI-compatible endpoint are supported directly.
+
 ## 🌐 Deploying to Cloudflare Pages
 
 For a Git-connected Pages project, set the build output directory to `public` and leave the build command empty. Cloudflare picks up Pages Functions from the root `functions/` directory.
@@ -64,7 +66,7 @@ For a CLI deployment, authenticate Wrangler for the target account and set the P
 npm run deploy -- --project-name=your-pages-project --branch=your-production-branch
 ```
 
-Use the production branch shown in your Pages project settings to deploy to its production domains. The repository's [Wrangler configuration](wrangler.toml) sets provider defaults and declares the Analytics Engine binding.
+Use the production branch shown in your Pages project settings to deploy to its production domains. The repository's [Wrangler configuration](wrangler.toml) sets provider defaults and declares the Analytics Engine binding. Roll back a production release from Workers & Pages → Promptimizer → Deployments by selecting the previous successful production deployment.
 
 ---
 
@@ -88,7 +90,7 @@ functions/api/optimize-prompt/stream.js     POST — SSE streamed optimize endpo
 functions/api/optimize-prompt/test.js       POST — test run comparison endpoint
 functions/api/transcribe.js                 POST — Groq Whisper audio transcription fallback
 functions/api/event.js                      POST — Analytics Engine usage event ingestion
-functions/api/stats.js                      GET — token-gated analytics dashboard (STATS_TOKEN)
+functions/api/stats.js                      GET/POST — token-gated analytics dashboard (STATS_TOKEN)
 functions/_lib/optimizer.js                 Provider capabilities, routing and completion handling
 functions/_lib/engine.js                    Editing policy, output validation and review decisions
 tests/evals/                                Evaluation cases, v1 baseline and local experiment runner
@@ -142,7 +144,7 @@ Use the [bug report](.github/ISSUE_TEMPLATE/bug_report.md), [feature request](.g
 ## 🩺 Troubleshooting
 
 - **Hosted mode returns a missing-key error locally:** Copy `.dev.vars.example` to `.dev.vars` and add at least one provider key, or supply your own API key in the in-page Settings panel.
-- **`/api/stats` returns HTTP `401`:** Configure `STATS_TOKEN` in the Functions environment and send it in the `X-Stats-Token` header. The dashboard also needs `CLOUDFLARE_ACCOUNT_ID` and a `CLOUDFLARE_API_TOKEN` with Account Analytics Read permission.
+- **`/api/stats` returns HTTP `401`:** Configure `STATS_TOKEN` in the Functions environment and submit it in the dashboard form or send it in the `X-Stats-Token` header. The dashboard also needs `CLOUDFLARE_ACCOUNT_ID` and a `CLOUDFLARE_API_TOKEN` with Account Analytics Read permission.
 - **Voice dictation falls back or times out:** `/api/transcribe` requires `GROQ_API_KEY` and accepts clips up to 5 MiB.
 
 ---

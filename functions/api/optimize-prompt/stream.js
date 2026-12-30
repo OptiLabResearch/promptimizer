@@ -1,3 +1,5 @@
+import { json, validationResponse } from "../../_lib/http.js";
+import { authorizeOptimizeRequest, readOptimizeRequest } from "../../_lib/optimize-request.js";
 import {
   ValidationError,
   RateLimitError,
@@ -5,8 +7,6 @@ import {
   readResult,
   resolveProviderConfig,
   streamCompletion,
-  enforceHostedRateLimit,
-  enforceByokRateLimit,
   validateImage,
   buildUserContent,
 } from "../../_lib/optimizer.js";
@@ -14,9 +14,9 @@ import {
 export async function onRequestPost({ request, env }) {
   let body;
   try {
-    body = await request.json();
+    body = await readOptimizeRequest(request);
   } catch (e) {
-    return json({ ok: false, error: "Invalid JSON body" }, 400);
+    return validationResponse(e);
   }
 
   const rawPrompt = String(body.prompt || "").trim();
@@ -30,26 +30,25 @@ export async function onRequestPost({ request, env }) {
 
   let systemPrompt, userText, config;
   try {
-    if (!String(body.api_key || "").trim()) {
-      await enforceHostedRateLimit(env, request);
-    } else {
-      await enforceByokRateLimit(env, request);
-    }
+    await authorizeOptimizeRequest(body, request, env);
     ({ systemPrompt, userText } = buildOptimizePrompt(body, rawPrompt));
     if (body.image) {
       validateImage(body.image);
       userText = buildUserContent(userText, body.image);
     }
-    config = await resolveProviderConfig(body, env);
+    config = await resolveProviderConfig(body, env, { signal: request.signal });
     config.optimize = true;
   } catch (e) {
     if (e instanceof ValidationError) return json({ ok: false, error: e.message }, 400);
     if (e instanceof RateLimitError) return json({ ok: false, error: e.message }, 429);
-    throw e;
+    return json({ ok: false, error: "Request setup is temporarily unavailable." }, 503);
   }
 
   const encoder = new TextEncoder();
+  const cancellation = new AbortController();
+  const signal = AbortSignal.any([request.signal, cancellation.signal]);
   const stream = new ReadableStream({
+    cancel() { cancellation.abort(); },
     async start(controller) {
       const send = (event, data) => {
         controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
@@ -59,7 +58,7 @@ export async function onRequestPost({ request, env }) {
         const { truncated, model, provider, usage } = await streamCompletion(config, systemPrompt, userText, 4000, (piece) => {
           fullText.push(piece);
           send("chunk", { text: piece });
-        }, request.signal, () => {
+        }, signal, () => {
           // A new provider attempt is starting to stream. Discard anything a
           // previously-failed attempt already emitted so the final parse and the
           // client view don't concatenate a partial response with the new one.
@@ -74,11 +73,11 @@ export async function onRequestPost({ request, env }) {
           send("done", { ...readResult(fullText.join(""), body, rawPrompt), model, provider, usage });
         }
       } catch (e) {
-        if (request.signal?.aborted) {
+        if (signal.aborted) {
           try { controller.close(); } catch (closeErr) {}
           return;
         }
-        send("error", { error: e.message || "Optimization failed." });
+        send("error", { error: e instanceof ValidationError ? e.message : "Optimization failed or the provider stream ended early. Try again or switch models." });
       }
       controller.close();
     },
@@ -90,12 +89,5 @@ export async function onRequestPost({ request, env }) {
       "Cache-Control": "no-cache",
       Connection: "keep-alive",
     },
-  });
-}
-
-function json(obj, status = 200) {
-  return new Response(JSON.stringify(obj), {
-    status,
-    headers: { "Content-Type": "application/json" },
   });
 }

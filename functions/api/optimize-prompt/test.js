@@ -1,18 +1,18 @@
+import { json, validationResponse } from "../../_lib/http.js";
+import { authorizeOptimizeRequest, readOptimizeRequest } from "../../_lib/optimize-request.js";
 import {
   ValidationError,
   RateLimitError,
   resolveProviderConfig,
   callCompletion,
-  enforceHostedRateLimit,
-  enforceByokRateLimit,
 } from "../../_lib/optimizer.js";
 
 export async function onRequestPost({ request, env }) {
   let body;
   try {
-    body = await request.json();
+    body = await readOptimizeRequest(request, 512 * 1024);
   } catch (e) {
-    return json({ ok: false, error: "Invalid JSON body" }, 400);
+    return validationResponse(e);
   }
 
   const original = String(body.original || "").trim();
@@ -26,16 +26,12 @@ export async function onRequestPost({ request, env }) {
 
   let config;
   try {
-    if (!String(body.api_key || "").trim()) {
-      await enforceHostedRateLimit(env, request);
-    } else {
-      await enforceByokRateLimit(env, request);
-    }
-    config = await resolveProviderConfig(body, env);
+    await authorizeOptimizeRequest(body, request, env);
+    config = await resolveProviderConfig(body, env, { signal: request.signal });
   } catch (e) {
     if (e instanceof ValidationError) return json({ ok: false, error: e.message }, 400);
     if (e instanceof RateLimitError) return json({ ok: false, error: e.message }, 429);
-    throw e;
+    return json({ ok: false, error: "Request setup is temporarily unavailable." }, 503);
   }
 
   try {
@@ -44,9 +40,18 @@ export async function onRequestPost({ request, env }) {
     const attempt = config.attempts.find(a => a.model !== "openrouter/free");
     if (!attempt) throw new Error("Choose a specific comparison model in API settings.");
     const pinned = { ...config, attempts: [attempt] };
-    const [originalResult, optimizedResult] = await Promise.all(
-      [original, optimized].map(text => callCompletion(pinned, "", text, limit, request.signal))
-    );
+    const cancellation = new AbortController();
+    const signal = AbortSignal.any([request.signal, cancellation.signal]);
+    let results;
+    try {
+      results = await Promise.all(
+        [original, optimized].map(text => callCompletion(pinned, "", text, limit, signal))
+      );
+    } catch (error) {
+      cancellation.abort();
+      throw error;
+    }
+    const [originalResult, optimizedResult] = results;
     if (originalResult.actualModel !== optimizedResult.actualModel) {
       throw new Error("The provider returned different models. Choose a fixed model in API settings.");
     }
@@ -62,11 +67,4 @@ export async function onRequestPost({ request, env }) {
   } catch (e) {
     return json({ ok: false, error: e.message || "Test run failed." }, 500);
   }
-}
-
-function json(obj, status = 200) {
-  return new Response(JSON.stringify(obj), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
 }

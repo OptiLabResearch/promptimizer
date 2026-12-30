@@ -1,3 +1,5 @@
+import { json, validationResponse } from "../_lib/http.js";
+import { authorizeOptimizeRequest, readOptimizeRequest } from "../_lib/optimize-request.js";
 import {
   ValidationError,
   RateLimitError,
@@ -6,22 +8,20 @@ import {
   readResult,
   resolveProviderConfig,
   callCompletion,
-  enforceHostedRateLimit,
-  enforceByokRateLimit,
   validateImage,
   buildUserContent,
 } from "../_lib/optimizer.js";
 
 export async function onRequestGet({ env }) {
   try {
-    const config = await resolveProviderConfig({}, env);
+    const config = await resolveProviderConfig({}, env, { discoverModels: false });
     const first = config.attempts[0];
     return json({
       ok: true,
       provider: first.provider || null,
       model: first.model || null,
       source: config.source,
-      turnstile_site_key: env.TURNSTILE_SITE_KEY || null
+      turnstile_site_key: env.TURNSTILE_SECRET_KEY ? env.TURNSTILE_SITE_KEY || null : null
     });
   } catch (e) {
     return json({
@@ -29,7 +29,7 @@ export async function onRequestGet({ env }) {
       provider: null,
       model: null,
       source: "none",
-      turnstile_site_key: env.TURNSTILE_SITE_KEY || null
+      turnstile_site_key: env.TURNSTILE_SECRET_KEY ? env.TURNSTILE_SITE_KEY || null : null
     });
   }
 }
@@ -37,9 +37,9 @@ export async function onRequestGet({ env }) {
 export async function onRequestPost({ request, env }) {
   let body;
   try {
-    body = await request.json();
+    body = await readOptimizeRequest(request);
   } catch (e) {
-    return json({ ok: false, error: "Invalid JSON body" }, 400);
+    return validationResponse(e);
   }
 
   const rawPrompt = String(body.prompt || "").trim();
@@ -56,22 +56,18 @@ export async function onRequestPost({ request, env }) {
 
   let systemPrompt, userText, config;
   try {
-    if (!String(body.api_key || "").trim()) {
-      await enforceHostedRateLimit(env, request);
-    } else {
-      await enforceByokRateLimit(env, request);
-    }
+    await authorizeOptimizeRequest(body, request, env);
     ({ systemPrompt, userText } = buildOptimizePrompt(body, rawPrompt));
     if (body.image) {
       validateImage(body.image);
       userText = buildUserContent(userText, body.image);
     }
-    config = await resolveProviderConfig(body, env);
+    config = await resolveProviderConfig(body, env, { signal: request.signal });
     config.optimize = true;
   } catch (e) {
     if (e instanceof ValidationError) return json({ ok: false, error: e.message }, 400);
     if (e instanceof RateLimitError) return json({ ok: false, error: e.message }, 429);
-    throw e;
+    return json({ ok: false, error: "Request setup is temporarily unavailable." }, 503);
   }
 
   try {
@@ -109,13 +105,6 @@ export async function onRequestPost({ request, env }) {
     }
     return json({ ok: true, ...result, review, model, provider, usage });
   } catch (e) {
-    return json({ ok: false, error: e.message || "Optimization failed." }, 500);
+    return json({ ok: false, error: e instanceof ValidationError ? e.message : "Optimization failed. Try again or switch models." }, e instanceof ValidationError ? 400 : 502);
   }
-}
-
-function json(obj, status = 200) {
-  return new Response(JSON.stringify(obj), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
 }

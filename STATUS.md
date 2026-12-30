@@ -1,21 +1,25 @@
 # STATUS.md
 
 ## State
-- Promptimizer Engine v2 is live at https://promptimizer.optiqo.dev/.
-- Cloudflare Pages production deployment: https://07ce2d6a.prompt-optimizer-5wr.pages.dev.
-- The deployment includes local documentation, metadata and appearance-picker fixes. Repository edits are in the local working tree.
+- Quality-audit release is live at https://promptimizer.optiqo.dev/.
+- Cloudflare Pages production deployment: https://0d8e06bd.prompt-optimizer-5wr.pages.dev.
+- The release was uploaded from a cleanly installed copy of the working tree. Source changes are local and uncommitted.
+- Web Analytics has a hostname-specific registration and a Pages binding. The production editor exposes the public beacon identifier. The separate usage-event analytics is opt-in.
 
 ## In Progress
-- None. The repository hygiene fixes and production verification are complete.
+- None. The audit, fixes, and production smoke checks are complete.
 
 ## Next Action
-- Run a representative, human-reviewed provider evaluation before claiming comparative model quality gains.
+- Confirm browser performance measurements arrive in Cloudflare Web Analytics when real traffic is available.
+- Use the previous successful Pages deployment for rollback if needed: https://285f402d.prompt-optimizer-5wr.pages.dev.
 
 ## Key Files
-- README.md, docs/DESIGN.md, docs/faq_security.md, docs/privacy_policy.md, docs/recommended_models.md
-- public/index.html, functions/_lib/engine.js, functions/_lib/optimizer.js
-- tests/engine.spec.ts, tests/functional.spec.ts, docs/methodology.md
+- .review/project-quality-audit.md
+- functions/_lib/optimizer.js, functions/_lib/http.js, functions/_lib/optimize-request.js
+- functions/_middleware.js, functions/api/_middleware.js, functions/api/stats.js, functions/api/event.js
+- public/index.html, public/_headers, public/_routes.json, tests/unit.js
 
 ## Blockers
-- None for this release. Passed 21 unit tests, 100 offline case checks, 2 isolated browser tests, and 6 production browser tests.
-- Verified hosted optimization and unauthenticated stats rejection in production. Other providers and the live evaluation corpus remain unverified.
+- No release blocker in checked scope. Passed 25 unit checks, 100 offline corpus checks, isolated Pages HTTP checks, all three Analytics Engine SQL validations, and hosted streaming and Deep smoke checks.
+- Shared requests use rate limits with Turnstile disabled for this release. Custom BYOK URLs require operator approval.
+- UX/UI testing, actual browser beacon delivery, live audio/OCR, and comparative provider quality were not verified.

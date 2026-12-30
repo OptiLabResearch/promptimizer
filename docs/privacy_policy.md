@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Effective Date:** July 7, 2026
+**Effective Date:** December 30, 2026
 
 This policy describes the data Promptimizer handles when you use the editor, voice dictation, or feedback.
 
@@ -16,9 +16,11 @@ Voice dictation can use browser speech recognition. Your browser may use a remot
 
 ## 3. Usage analytics
 
-The app sends usage events to Cloudflare Analytics Engine. An event contains its name, a random browser identifier, a random session identifier, and, for the paste-to-copy event, the elapsed time. The app's usage events omit prompt text and API keys. The browser identifier is stored in local storage and the session identifier in session storage.
+Usage events are optional and off by default. To opt in or withdraw, open Guide → Privacy Policy and change “Share usage analytics.” Opting in sends event names, random browser and session identifiers, and paste-to-copy timing to Cloudflare Analytics Engine. The events omit prompt text and API keys. Turning the option off stops future usage events and deletes the analytics identifiers from this browser. The operator dashboard displays aggregates for the past 30 days.
 
 The hosted site also uses Cloudflare Web Analytics to measure page performance, including page load timing. See [Cloudflare Web Analytics data collection](https://developers.cloudflare.com/web-analytics/data-metrics/data-origin-and-collection/).
+
+The browser requests fonts from Google Fonts. Extracting text from an image loads Tesseract code and language data from jsDelivr. The text extraction runs in the browser.
 
 ## 4. Feedback
 

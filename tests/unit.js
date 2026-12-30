@@ -1,3 +1,8 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { onRequestPost as event } from "../functions/api/event.js";
+import { onRequestGet as stats, onRequestPost as statsLogin } from "../functions/api/stats.js";
+import { onRequestPost as transcribe } from "../functions/api/transcribe.js";
 import check from "node:assert/strict";
 import { readResult } from "../functions/_lib/engine.js";
 import { onRequestPost as optimize } from "../functions/api/optimize-prompt.js";
@@ -8,7 +13,7 @@ const assert = {
     if (!val) throw new Error(message || "Assertion failed");
   }
 };
-import { ValidationError, RateLimitError, resolveProviderConfig, callCompletion, buildOptimizePrompt, buildRefinePassPrompt, parseDelimitedResponse, iterSseEvents, enforceHostedRateLimit, prepareRequest, verifyTurnstileToken } from "../functions/_lib/optimizer.js";
+import { ValidationError, RateLimitError, resolveProviderConfig, callCompletion, buildOptimizePrompt, buildRefinePassPrompt, parseDelimitedResponse, iterSseEvents, enforceHostedRateLimit, prepareRequest } from "../functions/_lib/optimizer.js";
 
 function makeMockStream(chunks) {
   let index = 0;
@@ -107,7 +112,10 @@ export async function runUnitTests() {
       const request = new Request("http://localhost/api/optimize-prompt",{method:"POST",body:JSON.stringify({
         provider:"custom",model:"fixture",api_key:"fixture",base_url:"https://example.org/v1", ...payload
       })});
-      const response = await endpoint({request,env:{}});
+      const response = await endpoint({request,env:{CUSTOM_PROVIDER_BASE_URLS: "https://example.org/v1"}});
+      if (response.headers.get("content-type")?.startsWith("text/event-stream")) {
+        return { requests, response: new Response(await response.text(), response) };
+      }
       return {requests, response};
     } finally { globalThis.fetch = saved; }
   }
@@ -218,10 +226,10 @@ export async function runUnitTests() {
     }
   });
 
-  await runTest("resolveProviderConfig accepts a safe public BYOK base_url", async () => {
+  await runTest("Custom provider accepts an exact operator-approved HTTPS base URL", async () => {
     const config = await resolveProviderConfig(
       { api_key: "key", provider: "custom", base_url: "https://api.example.com/v1", model: "m" },
-      {}
+      { CUSTOM_PROVIDER_BASE_URLS: "https://api.example.com/v1" }
     );
     assert.ok(config.source === "byo", "Should resolve to the byo source");
     assert.ok(config.attempts[0].baseUrl === "https://api.example.com/v1", "Should keep the safe base_url");
@@ -281,31 +289,96 @@ export async function runUnitTests() {
     assert.ok(threw, "Should throw ValidationError on HEIC/HEIF for Anthropic");
   });
 
-  await runTest("verifyTurnstileToken throws on missing token", async () => {
-    let threw = false;
-    try {
-      await verifyTurnstileToken(
-        {},
-        { headers: new Map(), url: "https://promptimizer.example/api/optimize-prompt" },
-        { TURNSTILE_SECRET_KEY: "secret" }
-      );
-    } catch (e) {
-      if (e instanceof ValidationError && e.message.includes("Security verification")) threw = true;
+  await runTest("Optimize endpoints reject malformed and oversized payloads", async () => {
+    for (const endpoint of [optimize, stream, compare]) {
+      for (const payload of [null, [], { prompt: {} }, { model: 42 }, { techniques: [null] }]) {
+        const request = new Request("https://example.com", { method: "POST", body: JSON.stringify(payload) });
+        check.equal((await endpoint({ request, env: {} })).status, 400);
+      }
     }
-    assert.ok(threw, "Should throw ValidationError on missing token");
+    const request = new Request("https://example.com", { method: "POST", body: "x".repeat(512 * 1024 + 1) });
+    check.equal((await compare({ request, env: {} })).status, 413);
   });
 
-  await runTest("verifyTurnstileToken bypasses when api_key is present", async () => {
-    // Should run without throwing since api_key is present (bypassing Turnstile)
-    await verifyTurnstileToken({ api_key: "my_key" }, {}, {});
+  await runTest("Custom endpoint selection requires approval and preserves built-in providers", async () => {
+    const body = { api_key: "fixture", provider: "custom", base_url: "https://api.example.org/v1", model: "fixture" };
+    await check.rejects(resolveProviderConfig(body, {}), /approved by the site operator/);
+    await check.rejects(resolveProviderConfig({ ...body, base_url: body.base_url + "?x=y" },
+      { CUSTOM_PROVIDER_BASE_URLS: body.base_url }), ValidationError);
+    const config = await resolveProviderConfig({ api_key: "fixture", provider: "google" }, {});
+    check.equal(config.attempts[0].baseUrl, "https://generativelanguage.googleapis.com/v1beta/openai");
   });
 
-  await runTest("verifyTurnstileToken bypasses on local dev host", async () => {
-    await verifyTurnstileToken(
-      {},
-      { headers: new Map(), url: "http://localhost:8788/api/optimize-prompt" },
-      { TURNSTILE_SECRET_KEY: "secret", HOSTED_PROVIDER: "groq", GROQ_API_KEY: "k" }
-    );
+  await runTest("Incomplete streams cannot become successful optimization results", async () => {
+    const chunk = JSON.stringify({ choices: [{ delta: { content: JSON.stringify(first) } }] });
+    const { response } = await mockApi(stream, { prompt: "raw" }, () => new Response("data: " + chunk + "\n\n"));
+    const events = await response.text();
+    check.match(events, /event: error/);
+    check.doesNotMatch(events, /event: done/);
+  });
+
+  await runTest("Analytics accepts only known events and identifiers", async () => {
+    const writes = [];
+    const env = { ANALYTICS: { writeDataPoint: payload => writes.push(payload) } };
+    const id = "918a101a-e9a9-4ae3-8619-1ba90cc268f3";
+    const submit = (body, headers) => event({
+      env, request: new Request("https://example.com/api/event", { method: "POST", body: JSON.stringify(body), headers }),
+    });
+    check.equal((await submit({ event: "arbitrary", visitorId: id, sessionId: id })).status, 400);
+    check.equal((await submit({ event: "copy", visitorId: "arbitrary", sessionId: id })).status, 400);
+    check.equal((await submit({ event: "copy", visitorId: id, sessionId: id }, { origin: "https://example.org" })).status, 403);
+    check.equal((await submit({ event: "copy", visitorId: id, sessionId: id, pasteToCopyTime: 123, unrelated: "fixture" })).status, 200);
+    check.deepEqual(writes, [{ blobs: ["copy", id, id], doubles: [123], indexes: ["v1"] }]);
+  });
+
+  await runTest("Stats uses body or header auth, avoids echoing tokens, and reports empty data accurately", async () => {
+    const env = { STATS_TOKEN: "fixture-access", CLOUDFLARE_API_TOKEN: "fixture-api", CLOUDFLARE_ACCOUNT_ID: "fixture-account" };
+    const url = "https://example.com/api/stats";
+    const saved = globalThis.fetch;
+    try {
+      globalThis.fetch = async () => Response.json({ data: [] });
+      check.equal((await stats({ env, request: new Request(url + "?token=fixture-access") })).status, 401);
+      const response = await stats({ env, request: new Request(url, { headers: { "X-Stats-Token": env.STATS_TOKEN } }) });
+      check.equal(response.status, 200);
+      const { data } = await response.json();
+      check.equal(data.sessions.total, 0);
+      check.equal(data.success_metrics.copy_rate_total_sessions_pct, 0);
+      const login = await statsLogin({ env, request: new Request(url, {
+        method: "POST", body: new URLSearchParams({ token: env.STATS_TOKEN }),
+      }) });
+      check.equal(login.status, 200);
+      check.doesNotMatch(await login.text(), /fixture-access/);
+      globalThis.fetch = async () => Response.json({ unexpected: [] });
+      const invalid = await stats({ env, request: new Request(url, { headers: { "X-Stats-Token": env.STATS_TOKEN } }) });
+      check.equal(invalid.status, 500);
+    } finally { globalThis.fetch = saved; }
+  });
+
+  await runTest("Transcription checks the full multipart size before calling the provider", async () => {
+    const env = { GROQ_API_KEY: "fixture" };
+    const saved = globalThis.fetch;
+    try {
+      let calls = 0;
+      globalThis.fetch = async () => { calls++; return Response.json({ text: " fixture " }); };
+      const submit = async size => {
+        const body = new FormData();
+        body.set("audio", new Blob([new Uint8Array(size)], { type: "audio/webm" }), "fixture.webm");
+        return transcribe({ env, request: new Request("https://example.com/api/transcribe", { method: "POST", body }) });
+      };
+      check.equal((await submit(6 * 1024 * 1024)).status, 413);
+      check.equal(calls, 0);
+      check.deepEqual(await (await submit(16)).json(), { ok: true, text: "fixture" });
+      check.equal(calls, 1);
+    } finally { globalThis.fetch = saved; }
+  });
+
+  await runTest("The static policy authorizes the checked-in inline scripts", () => {
+    const page = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+    const headers = readFileSync(new URL("../public/_headers", import.meta.url), "utf8");
+    for (const [, script] of page.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)) {
+      const digest = createHash("sha256").update(script).digest("base64");
+      check.ok(headers.includes("'sha256-" + digest + "'"), "Update the CSP hash when editing inline scripts.");
+    }
   });
 
   return results;

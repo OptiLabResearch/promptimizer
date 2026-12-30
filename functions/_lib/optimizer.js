@@ -206,8 +206,12 @@ export function validateImage(dataUrl) {
   if (!SUPPORTED_IMAGE_MIME_TYPES.includes(mimeType)) {
     throw new ValidationError(`Unsupported image type "${mimeType}". Supported: PNG, JPEG, WEBP, HEIC, HEIF.`);
   }
-  const approxBytes = Math.ceil((match[2].length * 3) / 4);
-  if (approxBytes > MAX_IMAGE_BYTES) {
+  const encoded = match[2];
+  const padding = encoded.endsWith("==") ? 2 : encoded.endsWith("=") ? 1 : 0;
+  if (encoded.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) {
+    throw new ValidationError("Image contains invalid base64 data.");
+  }
+  if (encoded.length / 4 * 3 - padding > MAX_IMAGE_BYTES) {
     throw new ValidationError("Image is too large (max 7 MB).");
   }
 }
@@ -279,7 +283,7 @@ async function muteModelInCircuit(provider, model, durationSeconds, keyTag) {
   } catch (e) {}
 }
 
-async function fetchActiveModelsForProvider(provider, baseUrl, apiKey) {
+async function fetchActiveModelsForProvider(provider, baseUrl, apiKey, signal) {
   const cacheUrl = `https://promptimizer.local/catalog-cache-${provider}`;
   
   try {
@@ -301,14 +305,10 @@ async function fetchActiveModelsForProvider(provider, baseUrl, apiKey) {
         : { "Authorization": `Bearer ${apiKey}` })
     };
     
-    const controller = new AbortController();
-    const tId = setTimeout(() => controller.abort(), 5000);
-    let resp;
-    try {
-      resp = await fetch(url, { headers, signal: controller.signal, redirect: "manual" });
-    } finally {
-      clearTimeout(tId);
-    }
+    const timeout = AbortSignal.timeout(2500);
+    const resp = await fetch(url, {
+      headers, signal: signal ? AbortSignal.any([signal, timeout]) : timeout, redirect: "error",
+    });
 
     if (resp.ok) {
       const result = await resp.json();
@@ -333,7 +333,7 @@ async function fetchActiveModelsForProvider(provider, baseUrl, apiKey) {
       }
     }
   } catch (e) {
-    console.error(`Failed to fetch official model catalog for ${provider}:`, e);
+    console.warn(`Model catalog unavailable for ${provider}.`);
   }
   return null;
 }
@@ -357,190 +357,34 @@ function resolveKey(provider, env) {
   return keys[randomIndex];
 }
 
-// Parsers and helpers to check if a hostname resolves to loopback, private,
-// link-local, or reserved IP ranges.
-function parseIPv4(hostname) {
-  const s = hostname.trim();
-  const parts = s.split('.');
-  if (parts.length < 1 || parts.length > 4) {
-    return null;
-  }
-  
-  const values = [];
-  for (let i = 0; i < parts.length; i++) {
-    const part = parts[i];
-    if (part === "") return null;
-    
-    let val;
-    if (part.toLowerCase().startsWith("0x")) {
-      val = parseInt(part, 16);
-      if (isNaN(val)) return null;
-    } else if (part.startsWith("0") && part.length > 1) {
-      if (!/^[0-7]+$/.test(part)) {
-        return null;
-      }
-      val = parseInt(part, 8);
-      if (isNaN(val)) return null;
-    } else {
-      if (!/^\d+$/.test(part)) {
-        return null;
-      }
-      val = parseInt(part, 10);
-      if (isNaN(val)) return null;
-    }
-    values.push(val);
-  }
-  
-  for (let i = 0; i < values.length - 1; i++) {
-    if (values[i] > 255) return null;
-  }
-  const lastVal = values[values.length - 1];
-  if (parts.length === 1) {
-    if (lastVal > 4294967295) return null;
-  } else if (parts.length === 2) {
-    if (lastVal > 16777215) return null;
-  } else if (parts.length === 3) {
-    if (lastVal > 65535) return null;
-  } else if (parts.length === 4) {
-    if (lastVal > 255) return null;
-  }
-  
-  let ipInt = 0;
-  if (parts.length === 1) {
-    ipInt = values[0];
-  } else if (parts.length === 2) {
-    ipInt = values[0] * 16777216 + values[1];
-  } else if (parts.length === 3) {
-    ipInt = values[0] * 16777216 + values[1] * 65536 + values[2];
-  } else if (parts.length === 4) {
-    ipInt = values[0] * 16777216 + values[1] * 65536 + values[2] * 256 + values[3];
-  }
-  return ipInt;
-}
-
-function isPrivateOrReservedIPv4(ipInt) {
-  if (ipInt === null) return false;
-  // 0.0.0.0/8
-  if (ipInt >= 0 && ipInt <= 16777215) return true;
-  // 10.0.0.0/8
-  if (ipInt >= 167772160 && ipInt <= 184549375) return true;
-  // 100.64.0.0/10
-  if (ipInt >= 1681915904 && ipInt <= 1686110207) return true;
-  // 127.0.0.0/8
-  if (ipInt >= 2130706432 && ipInt <= 2147483647) return true;
-  // 169.254.0.0/16
-  if (ipInt >= 2851995648 && ipInt <= 2852061183) return true;
-  // 172.16.0.0/12
-  if (ipInt >= 2886729728 && ipInt <= 2887778303) return true;
-  // 192.0.0.0/24
-  if (ipInt >= 3221225472 && ipInt <= 3221225727) return true;
-  // 192.0.2.0/24
-  if (ipInt >= 3221225984 && ipInt <= 3221226239) return true;
-  // 192.88.99.0/24
-  if (ipInt >= 3225114368 && ipInt <= 3225114623) return true;
-  // 192.168.0.0/16
-  if (ipInt >= 3232235520 && ipInt <= 3232301055) return true;
-  // 198.18.0.0/15
-  if (ipInt >= 3323068416 && ipInt <= 3323199487) return true;
-  // 198.51.100.0/24
-  if (ipInt >= 3325256704 && ipInt <= 3325256959) return true;
-  // 203.0.113.0/24
-  if (ipInt >= 3405803776 && ipInt <= 3405804031) return true;
-  // 224.0.0.0/4 (Multicast)
-  if (ipInt >= 3758096384 && ipInt <= 3925868543) return true;
-  // 240.0.0.0/4 (Reserved/Experimental)
-  if (ipInt >= 4026531840 && ipInt <= 4294967295) return true;
-  
-  return false;
-}
-
-// Hosts a custom base_url must never resolve to: loopback, link-local
-// (including the cloud metadata address), and RFC1918 private ranges. This
-// blocks SSRF/open-relay vectors while still allowing any public
-// OpenAI-compatible API endpoint a user wants to point their own key at.
-function assertSafeBaseUrl(rawUrl) {
-  let parsed;
+// Allow only trusted HTTPS destinations configured by the operator. Checking
+// the spelling of a caller-supplied hostname cannot constrain DNS resolution.
+function trustedBaseUrl(rawUrl, env) {
+  let url;
   try {
-    parsed = new URL(rawUrl);
-  } catch (e) {
-    throw new ValidationError("Base URL must be a valid URL.");
+    url = new URL(rawUrl);
+  } catch {
+    throw new ValidationError("Base URL must be a valid HTTPS URL.");
   }
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    throw new ValidationError("Base URL must use http or https.");
+  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) {
+    throw new ValidationError("Base URL must use HTTPS without credentials, a query, or a fragment.");
   }
-
-  let hostname = parsed.hostname.toLowerCase();
-  let isIPv6 = false;
-  if (hostname.startsWith("[") && hostname.endsWith("]")) {
-    hostname = hostname.slice(1, -1);
-    isIPv6 = true;
-  } else if (hostname.includes(":")) {
-    isIPv6 = true;
+  const baseUrl = url.href.replace(/\/$/, "");
+  const trusted = String(env.CUSTOM_PROVIDER_BASE_URLS || "").split(",").some(entry =>
+    entry.trim().replace(/\/$/, "") === baseUrl);
+  const preset = Object.values(PROVIDER_PRESETS).some(provider => provider.baseUrl === baseUrl);
+  const workersAI = url.origin === "https://api.cloudflare.com" &&
+    /^\/client\/v4\/accounts\/[a-f0-9]{32}\/ai\/v1$/i.test(baseUrl.slice(url.origin.length));
+  if (!trusted && !preset && !workersAI) {
+    throw new ValidationError("This custom base URL must be approved by the site operator.");
   }
-
-  // Strip a single FQDN trailing dot so "localhost." / "metadata.google.internal."
-  // can't bypass the exact-match blocklist below.
-  if (hostname.endsWith(".")) {
-    hostname = hostname.slice(0, -1);
-  }
-
-  if (hostname === "localhost" || hostname === "metadata.google.internal") {
-    throw new ValidationError("Base URL may not point at a local or metadata address.");
-  }
-
-  const ipv4Int = parseIPv4(hostname);
-  if (ipv4Int !== null) {
-    if (isPrivateOrReservedIPv4(ipv4Int)) {
-      throw new ValidationError("Base URL may not point at a private or link-local address.");
-    }
-    return;
-  }
-
-  if (isIPv6) {
-    if (hostname === "::1" || hostname === "::" || hostname === "0:0:0:0:0:0:0:1" || hostname === "0:0:0:0:0:0:0:0") {
-      throw new ValidationError("Base URL may not point at a private or link-local address.");
-    }
-    if (hostname.startsWith("fe80:") || hostname.startsWith("fe9") || hostname.startsWith("fea") || hostname.startsWith("feb")) {
-      throw new ValidationError("Base URL may not point at a private or link-local address.");
-    }
-    if (hostname.startsWith("fc") || hostname.startsWith("fd")) {
-      throw new ValidationError("Base URL may not point at a private or link-local address.");
-    }
-    if (hostname.startsWith("::ffff:") || hostname.startsWith("0:0:0:0:0:ffff:")) {
-      let ipv4Part = "";
-      if (hostname.startsWith("::ffff:")) {
-        ipv4Part = hostname.slice(7);
-      } else {
-        ipv4Part = hostname.slice(15);
-      }
-      
-      let mappedIpInt = null;
-      if (ipv4Part.includes(".")) {
-        mappedIpInt = parseIPv4(ipv4Part);
-      } else if (ipv4Part.includes(":")) {
-        const hexParts = ipv4Part.split(":");
-        if (hexParts.length === 2) {
-          const high = parseInt(hexParts[0], 16);
-          const low = parseInt(hexParts[1], 16);
-          if (!isNaN(high) && !isNaN(low)) {
-            mappedIpInt = high * 65536 + low;
-          }
-        }
-      } else {
-        mappedIpInt = parseIPv4(ipv4Part);
-      }
-      
-      if (mappedIpInt !== null && isPrivateOrReservedIPv4(mappedIpInt)) {
-        throw new ValidationError("Base URL may not point at a private or link-local address.");
-      }
-    }
-  }
+  return baseUrl;
 }
 
 // Resolves which provider config to use: the caller's own key (BYO, from the
 // request body) takes priority; otherwise fall back to a shared key from
 // environment secrets (only present on the maintainer's hosted instance).
-export async function resolveProviderConfig(body, env) {
+export async function resolveProviderConfig(body, env, { discoverModels = true, signal } = {}) {
   const bodyApiKey = String(body.api_key || "").trim();
   const bodyProvider = String(body.provider || "").trim().toLowerCase();
   const bodyModel = String(body.model || "").trim();
@@ -550,14 +394,13 @@ export async function resolveProviderConfig(body, env) {
   const deadline = Date.now() + 26000;
 
   if (bodyApiKey) {
-    const preset = PROVIDER_PRESETS[bodyProvider];
+    const preset = Object.hasOwn(PROVIDER_PRESETS, bodyProvider) ? PROVIDER_PRESETS[bodyProvider] : null;
     const mode = preset ? preset.mode : "chat";
     const baseUrl = bodyBaseUrl || (preset ? preset.baseUrl : "");
     const model = bodyModel || (preset ? preset.defaultModel : "");
     if (!baseUrl) throw new ValidationError("A base URL is required for a custom provider.");
     if (!model) throw new ValidationError("A model is required.");
-    assertSafeBaseUrl(baseUrl);
-    return { attempts: [{ mode, baseUrl, apiKey: bodyApiKey, model, provider: bodyProvider || "custom" }], source: "byo", deadline };
+    return { attempts: [{ mode, baseUrl: trustedBaseUrl(baseUrl, env), apiKey: bodyApiKey, model, provider: bodyProvider || "custom" }], source: "byo", deadline };
   }
 
   // No client key supplied — try the server's shared hosted-instance key(s).
@@ -577,11 +420,11 @@ export async function resolveProviderConfig(body, env) {
   // Pre-load catalogs in parallel to avoid sequential delay bottlenecks (skip 'google' since model names are static and API parameters differ)
   const catalogPromises = sharedProviders.map(async (provider) => {
     const preset = PROVIDER_PRESETS[provider];
-    if (!preset || !preset.baseUrl || provider === "google") return null;
+    if (!discoverModels || !preset?.baseUrl || provider === "google") return null;
     
     const key = resolveKey(provider, env);
     if (key) {
-      const activeList = await fetchActiveModelsForProvider(provider, preset.baseUrl, key);
+      const activeList = await fetchActiveModelsForProvider(provider, preset.baseUrl, key, signal);
       return { provider, activeList };
     }
     return null;
@@ -619,7 +462,8 @@ export async function resolveProviderConfig(body, env) {
         continue;
       }
       // If the official catalog was fetched successfully and this model is not in it, skip it
-      if (catalogs[provider] && !catalogs[provider].includes(model)) {
+      if (!bodyModel && catalogs[provider] && !catalogs[provider].includes(model) &&
+          models.some(candidate => catalogs[provider].includes(candidate))) {
         continue;
       }
       // Pick a key from the pool without eagerly calling Cache API for every
@@ -864,7 +708,8 @@ async function executeWithFallback(config, systemPrompt, userText, maxTokens, st
 
 export async function callCompletion(config, systemPrompt, userText, maxTokens = 4000, signal = null) {
   return executeWithFallback(config, systemPrompt, userText, maxTokens, false, signal, async (resp, attempt) => {
-    const data = await resp.json();
+    const data = await resp.json().catch(() => null);
+    if (!data || typeof data !== "object") throw new Error("Invalid model response.");
     let content = "";
     let truncated = false;
     let usage = data.usage || null;
@@ -885,7 +730,7 @@ export async function callCompletion(config, systemPrompt, userText, maxTokens =
     }
 
     if (!content && !truncated) throw new Error("Empty model response.");
-    return { content, truncated, model: attempt.model, actualModel: data.model || attempt.model, provider: attempt.provider, usage };
+    return { content, truncated, model: data.model || attempt.model, actualModel: data.model || attempt.model, provider: attempt.provider, usage };
   });
 }
 
@@ -895,10 +740,15 @@ export async function streamCompletion(config, systemPrompt, userText, maxTokens
     if (onAttemptStart) onAttemptStart();
     let truncated = false;
     let usage = null;
+    let completed = false;
+    let actualModel = attempt.model;
 
     for await (const event of iterSseEvents(resp.body, executionSignal)) {
       resetTimeout();
-      if (event.data === "[DONE]") break;
+      if (event.data === "[DONE]") {
+        completed = true;
+        break;
+      }
       let data;
       try {
         data = JSON.parse(event.data);
@@ -906,11 +756,15 @@ export async function streamCompletion(config, systemPrompt, userText, maxTokens
         continue;
       }
 
+      if (!data || typeof data !== "object") continue;
+      if (data.error || data.type === "error") throw new Error("Provider stream failed.");
       if (data.usage && attempt.mode !== "anthropic") {
         usage = data.usage;
       }
 
       if (attempt.mode === "anthropic") {
+        if (data.message?.model) actualModel = data.message.model;
+        if (data.type === "message_stop") completed = true;
         if (data.type === "message_start" && data.message?.usage) {
           usage = {
             prompt_tokens: data.message.usage.input_tokens || 0,
@@ -931,13 +785,16 @@ export async function streamCompletion(config, systemPrompt, userText, maxTokens
         const choice = (data.choices || [])[0];
         const piece = choice?.delta?.content;
         if (piece) onChunk(piece);
-        if (String(choice?.finish_reason || "") === "length") {
+        if (data.model) actualModel = data.model;
+        if (choice?.finish_reason) completed = true;
+        if (choice?.finish_reason === "length") {
           truncated = true;
         }
       }
     }
 
-    return { truncated, model: attempt.model, provider: attempt.provider, usage };
+    if (!completed) throw new Error("Provider stream ended early. Try again or switch models.");
+    return { truncated, model: actualModel, provider: attempt.provider, usage };
   });
 }
 
@@ -946,11 +803,15 @@ export async function* iterSseEvents(body, signal) {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buf = "";
+  let finished = false;
   try {
     while (true) {
       if (signal?.aborted) throw new Error("Request aborted");
       const { value, done } = await reader.read();
-      if (done) break;
+      if (done) {
+        finished = true;
+        break;
+      }
       buf += decoder.decode(value, { stream: true });
 
       let offset = 0;
@@ -988,76 +849,7 @@ export async function* iterSseEvents(body, signal) {
       }
     }
   } finally {
+    if (!finished && reader.cancel) void reader.cancel().catch(() => {});
     reader.releaseLock();
-  }
-}
-
-// True only for local wrangler (`pages dev`) — production zones never serve
-// under localhost, so this cannot be spoofed against the live deployment.
-function isLocalDevRequest(request) {
-  try {
-    const host = new URL(request.url).hostname.toLowerCase();
-    return host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host.endsWith(".localhost");
-  } catch (e) {
-    return false;
-  }
-}
-
-export async function verifyTurnstileToken(body, request, env) {
-  if (String(body.api_key || "").trim()) {
-    return;
-  }
-
-  // Production Turnstile site keys are hostname-bound and reject localhost
-  // (error 110200). Skip captcha on local wrangler so hosted-key testing works
-  // without a separate always-pass key pair. Cloudflare sets request.url to the
-  // actual zone hostname in production, so this path never runs live.
-  if (isLocalDevRequest(request)) {
-    console.warn("Skipping Turnstile validation on local dev host.");
-    return;
-  }
-
-  const secretKey = env.TURNSTILE_SECRET_KEY;
-  if (!secretKey) {
-    // Only bypass when the instance has no shared keys to protect (local dev /
-    // a fork with no secrets). If HOSTED_PROVIDER keys exist, a missing
-    // Turnstile secret is a misconfiguration — fail closed rather than silently
-    // disabling bot protection on the shared keys.
-    const hasHostedKey = String(env.HOSTED_PROVIDER || "")
-      .split(",")
-      .map((p) => p.trim().toUpperCase().replace(/[^A-Z0-9]/g, "_"))
-      .filter(Boolean)
-      .some((p) => env[`${p}_API_KEY`] || env[`${p}_KEY`]);
-    if (hasHostedKey) {
-      throw new Error("Bot verification is misconfigured (missing TURNSTILE_SECRET_KEY).");
-    }
-    console.warn("TURNSTILE_SECRET_KEY is not defined; no hosted keys present, bypassing validation.");
-    return;
-  }
-
-  const token = body.cf_turnstile_response;
-  if (!token) {
-    throw new ValidationError("Security verification required. Please complete the captcha check.");
-  }
-
-  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-
-  const formData = new FormData();
-  formData.append("secret", secretKey);
-  formData.append("response", token);
-  formData.append("remoteip", ip);
-
-  try {
-    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-      method: "POST",
-      body: formData,
-    });
-    const outcome = await res.json();
-    if (!outcome.success) {
-      throw new ValidationError("Security verification failed. Please check the captcha and try again.");
-    }
-  } catch (err) {
-    if (err instanceof ValidationError) throw err;
-    throw new Error("Unable to verify security challenge: " + err.message);
   }
 }

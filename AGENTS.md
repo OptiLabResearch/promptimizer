@@ -28,6 +28,15 @@ missing variable name. Hermes also manages the shared Cloudflare token in
 loaded `CLOUDFLARE_API_TOKEN` environment variable instead of reading that
 file.
 
+Custom endpoints must be listed as exact HTTPS base URLs in the optional
+`CUSTOM_PROVIDER_BASE_URLS` Function variable. It is an origin trust setting
+managed by the site operator. The stats dashboard accepts its access token
+through a POST form or the `X-Stats-Token` request header.
+
+Cloudflare Web Analytics uses `WEB_ANALYTICS_BEACON_TOKEN`, the public
+site identifier loaded from the production Functions environment. Keep
+the binding scoped to the production Pages project.
+
 ## Testing & Deployment
 
 - `npm test` — runs unit tests via `run-tests.js` (`tests/unit.js`).

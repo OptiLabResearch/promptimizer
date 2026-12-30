@@ -11,7 +11,7 @@ compatibility_date = "2024-09-23"
 #                         and paste the key when prompted — never in this file)
 #
 #   STATS_TOKEN              — required to view /api/stats (passed as
-#                              ?token=... or an X-Stats-Token header). If
+#                              the dashboard form or an X-Stats-Token header). If
 #                              unset, /api/stats fails closed with HTTP 401.
 #   CLOUDFLARE_API_TOKEN     — used by /api/stats to query the Analytics
 #                              Engine SQL API. Needs "Account Analytics: Read"
@@ -25,6 +25,7 @@ compatibility_date = "2024-09-23"
 #                              if every model on one provider errors out.
 #   HOSTED_MODEL             = comma-separated model list for the *first*
 #                              provider in HOSTED_PROVIDER.
+#   CUSTOM_PROVIDER_BASE_URLS = comma-separated trusted HTTPS base URLs for BYOK.
 #   HOSTED_MODEL_<PROVIDER>  = comma-separated model list scoped to that
 #                              provider (e.g. HOSTED_MODEL_OPENROUTER).
 #

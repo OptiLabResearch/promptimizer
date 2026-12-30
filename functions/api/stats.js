@@ -1,3 +1,6 @@
+import { readBody } from "../_lib/http.js";
+import { eventNames } from "../_lib/events.js";
+
 function safeCompare(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string') return false;
   if (a.length !== b.length) return false;
@@ -21,11 +24,28 @@ export async function onRequestGet({ request, env }) {
   const acceptHeader = request.headers.get("accept") || "";
   const wantHtml = acceptHeader.includes("text/html");
 
-  const url = new URL(request.url);
-  const tokenParam = url.searchParams.get("token");
-  const tokenHeader = request.headers.get("x-stats-token");
-  const providedToken = tokenParam || tokenHeader;
+  return stats(request, env, request.headers.get("x-stats-token"), wantHtml);
+}
 
+export async function onRequestPost({ request, env }) {
+  const origin = request.headers.get("origin");
+  if (origin && origin !== new URL(request.url).origin) {
+    return json({ ok: false, error: "Unauthorized" }, 403);
+  }
+  let token;
+  try {
+    const body = await readBody(request, 2048);
+    const form = await new Response(body, {
+      headers: { "Content-Type": request.headers.get("content-type") || "" },
+    }).formData();
+    token = form.get("token");
+  } catch {
+    return json({ ok: false, error: "Invalid request" }, 400);
+  }
+  return stats(request, env, token, true);
+}
+
+async function stats(request, env, providedToken, wantHtml) {
   const expectedToken = env.STATS_TOKEN;
   const isTokenConfigured = typeof expectedToken === 'string' && expectedToken.trim() !== '';
 
@@ -35,7 +55,7 @@ export async function onRequestGet({ request, env }) {
         `<!DOCTYPE html>
         <html>
         <head>
-          <title>Unauthorized - Stats Dashboard</title>
+          <title>Sign in - Stats Dashboard</title>
           <meta name="viewport" content="width=device-width, initial-scale=1">
           <style>
             body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0b0f19; color: #f3f4f6; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
@@ -53,8 +73,8 @@ export async function onRequestGet({ request, env }) {
           <div class="card">
             <h1>🔒 Unauthorized Access</h1>
             <p>Please enter the stats access token to view this dashboard.</p>
-            <form class="input-form" method="GET" action="">
-              <input type="password" name="token" placeholder="Enter Token..." required />
+            <form class="input-form" method="POST" action="/api/stats">
+              <input type="password" name="token" aria-label="Stats access token" placeholder="Enter Token..." required />
               <button type="submit">Unlock</button>
             </form>
           </div>
@@ -65,6 +85,7 @@ export async function onRequestGet({ request, env }) {
           headers: {
             "Content-Type": "text/html; charset=utf-8",
             "X-Robots-Tag": "noindex, nofollow",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
             "Cache-Control": "no-store",
           }
         }
@@ -80,19 +101,22 @@ export async function onRequestGet({ request, env }) {
   const qEvents = `
 SELECT
   blob1 AS event_name,
-  count() AS total_count,
+  sum(_sample_interval) AS total_count,
   count(DISTINCT blob2) AS unique_sessions
 FROM prompt_optimizer_events
 WHERE timestamp >= now() - INTERVAL '30' DAY
+  AND index1 = 'v1'
+  AND blob1 IN ('session_start', 'optimize_run', 'copy', 'placeholder_filled', 'test_both_run', 'save_to_library')
 GROUP BY event_name
   `.trim();
 
   const qTimes = `
 SELECT
-  avg(double1) AS avg_time_ms,
+  sum(double1 * _sample_interval) / sum(_sample_interval) AS avg_time_ms,
   quantileExactWeighted(0.5)(double1, _sample_interval) AS median_time_ms
 FROM prompt_optimizer_events
 WHERE timestamp >= now() - INTERVAL '30' DAY
+  AND index1 = 'v1'
   AND blob1 = 'copy'
   AND double1 > 0
   `.trim();
@@ -109,6 +133,8 @@ FROM (
     max(timestamp) AS last_seen
   FROM prompt_optimizer_events
   WHERE timestamp >= now() - INTERVAL '30' DAY
+    AND index1 = 'v1'
+    AND blob3 != ''
   GROUP BY visitor_id
 )
   `.trim();
@@ -133,24 +159,24 @@ FROM (
   try {
     // Execute queries in parallel
     const [eventsData, timesData, returnRateData] = await Promise.all([
-      runQuery(qEvents, accountId, apiToken),
-      runQuery(qTimes, accountId, apiToken),
-      runQuery(qReturnRate, accountId, apiToken),
+      runQuery(qEvents, accountId, apiToken, request.signal),
+      runQuery(qTimes, accountId, apiToken, request.signal),
+      runQuery(qReturnRate, accountId, apiToken, request.signal),
     ]);
 
     // Format query results
     const eventCounts = {};
     const eventSessions = {};
-    const eventTypes = ['session_start', 'optimize_run', 'copy', 'placeholder_filled', 'test_both_run', 'save_to_library'];
+
     
     // Initialize default values
-    eventTypes.forEach(t => {
+    eventNames.forEach(t => {
       eventCounts[t] = 0;
       eventSessions[t] = 0;
     });
 
     for (const row of eventsData) {
-      if (row.event_name) {
+      if (eventNames.has(row.event_name)) {
         eventCounts[row.event_name] = Number(row.total_count) || 0;
         eventSessions[row.event_name] = Number(row.unique_sessions) || 0;
       }
@@ -158,16 +184,18 @@ FROM (
 
     // Calculations
     const optimizeSessions = eventSessions['optimize_run'] || 0;
-    const totalSessions = eventSessions['session_start'] || 1; // avoid division by zero
+    const totalSessions = eventSessions['session_start'];
 
     const copyRateSessions = optimizeSessions > 0 ? (eventSessions['copy'] / optimizeSessions) * 100 : 0;
-    const copyRateTotal = (eventSessions['copy'] / totalSessions) * 100;
+    const copyRateTotal = totalSessions > 0 ? (eventSessions['copy'] / totalSessions) * 100 : 0;
     const placeholderFilledRate = optimizeSessions > 0 ? (eventSessions['placeholder_filled'] / optimizeSessions) * 100 : 0;
     const testBothUsageRate = optimizeSessions > 0 ? (eventSessions['test_both_run'] / optimizeSessions) * 100 : 0;
 
     const timesRow = timesData[0] || {};
-    const pasteToCopyAvgSec = timesRow.avg_time_ms ? (Number(timesRow.avg_time_ms) / 1000) : null;
-    const pasteToCopyMedianSec = timesRow.median_time_ms ? (Number(timesRow.median_time_ms) / 1000) : null;
+    const avgMs = Number(timesRow.avg_time_ms);
+    const medianMs = Number(timesRow.median_time_ms);
+    const pasteToCopyAvgSec = Number.isFinite(avgMs) && avgMs > 0 ? avgMs / 1000 : null;
+    const pasteToCopyMedianSec = Number.isFinite(medianMs) && medianMs > 0 ? medianMs / 1000 : null;
 
     const returnRow = returnRateData[0] || {};
     const cohortSize = Number(returnRow.cohort_size) || 0;
@@ -182,6 +210,7 @@ FROM (
         copy: eventSessions['copy'] || 0,
         placeholder_filled: eventSessions['placeholder_filled'] || 0,
         test_both_run: eventSessions['test_both_run'] || 0,
+        save_to_library: eventSessions['save_to_library'] || 0,
       },
       counts: eventCounts,
       success_metrics: {
@@ -200,17 +229,17 @@ FROM (
     };
 
     if (wantHtml) {
-      return renderHtmlDashboard(metrics, !isTokenConfigured, providedToken);
+      return renderHtmlDashboard(metrics);
     } else {
       return json({ ok: true, data: metrics });
     }
   } catch (err) {
     if (wantHtml) {
-      return renderErrorHtml(err.message, qEvents, qTimes, qReturnRate);
+      return renderErrorHtml("Analytics query failed. Check Cloudflare API access and try again.", qEvents, qTimes, qReturnRate);
     } else {
       return json({
         ok: false,
-        error: err.message,
+        error: "Analytics query failed.",
         hint: "This usually means your CLOUDFLARE_API_TOKEN is missing the 'Account Analytics: Read' permission.",
         documented_queries: {
           event_counts_and_uniques: qEvents,
@@ -222,7 +251,7 @@ FROM (
   }
 }
 
-async function runQuery(query, accountId, apiToken) {
+async function runQuery(query, accountId, apiToken, signal) {
   const resp = await fetch(
     `https://api.cloudflare.com/client/v4/accounts/${accountId}/analytics_engine/sql`,
     {
@@ -232,16 +261,19 @@ async function runQuery(query, accountId, apiToken) {
         "Content-Type": "text/plain",
       },
       body: query.trim(),
+      redirect: "error",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
     }
   );
 
   if (!resp.ok) {
-    const errorText = await resp.text();
-    throw new Error(`Cloudflare API error (${resp.status}): ${errorText}`);
+    void resp.body?.cancel().catch(() => {});
+    throw new Error(`Cloudflare Analytics API error (${resp.status}).`);
   }
 
   const result = await resp.json();
-  return result.data || [];
+  if (!Array.isArray(result?.data)) throw new Error("Cloudflare Analytics returned an invalid response.");
+  return result.data;
 }
 
 function json(obj, status = 200) {
@@ -250,6 +282,7 @@ function json(obj, status = 200) {
     headers: {
       "Content-Type": "application/json",
       "X-Robots-Tag": "noindex, nofollow",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
       "Cache-Control": "no-store",
     }
   });
@@ -305,6 +338,7 @@ function renderConfigErrorHtml(missingMsg, qEvents, qTimes, qReturnRate) {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "X-Robots-Tag": "noindex, nofollow",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
         "Cache-Control": "no-store",
       }
     }
@@ -367,16 +401,16 @@ function renderErrorHtml(errorMsg, qEvents, qTimes, qReturnRate) {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "X-Robots-Tag": "noindex, nofollow",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
         "Cache-Control": "no-store",
       }
     }
   );
 }
 
-function renderHtmlDashboard(metrics, showPublicWarning, token) {
+function renderHtmlDashboard(metrics) {
   const m = metrics.success_metrics;
   const counts = metrics.counts;
-  const tokenQuery = '';
 
   const formatPct = (val) => typeof val === 'number' ? `${val.toFixed(1)}%` : '0.0%';
   const formatSec = (val) => typeof val === 'number' ? `${val.toFixed(2)}s` : 'N/A';
@@ -389,9 +423,6 @@ function renderHtmlDashboard(metrics, showPublicWarning, token) {
       <meta charset="UTF-8">
       <title>Insights &amp; Stats Dashboard — Promptimizer</title>
       <meta name="viewport" content="width=device-width, initial-scale=1">
-      <link rel="preconnect" href="https://fonts.googleapis.com">
-      <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-      <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
       <style>
         :root {
           --bg: #0b0f19;
@@ -600,13 +631,6 @@ function renderHtmlDashboard(metrics, showPublicWarning, token) {
     </head>
     <body>
       <div class="container">
-        ${showPublicWarning ? `
-          <div class="warning-banner">
-            <span>⚠️</span>
-            <span><strong>Public Mode:</strong> The <code>STATS_TOKEN</code> environment variable is not configured. Access to this dashboard is currently public. Define the secret to protect it.</span>
-          </div>
-        ` : ''}
-
         <header>
           <div>
             <h1>Promptimizer</h1>
@@ -692,7 +716,7 @@ function renderHtmlDashboard(metrics, showPublicWarning, token) {
                   <tr>
                     <td><span class="event-badge">save_to_library</span></td>
                     <td class="numeric">${formatNum(counts['save_to_library'])}</td>
-                    <td class="numeric">${formatNum(counts['save_to_library'])}</td>
+                    <td class="numeric">${formatNum(metrics.sessions.save_to_library)}</td>
                   </tr>
                 </tbody>
               </table>
@@ -705,8 +729,8 @@ function renderHtmlDashboard(metrics, showPublicWarning, token) {
             <div class="table-container" style="font-size: 0.9rem; line-height: 1.6; color: var(--text-mut);">
               <p style="margin-top:0;">This dashboard aggregates telemetry logs from a serverless Cloudflare Workers Analytics Engine dataset.</p>
               <p>To fetch the raw structured payload directly, query the JSON API endpoint:</p>
-              <p><a class="api-link" href="/api/stats${tokenQuery}">GET /api/stats (JSON)</a></p>
-              <p><strong>Privacy Architecture:</strong> No persistent cookies or storage are used except for random UUIDs in LocalStorage/SessionStorage. IP addresses are completely discarded. Third-party scripts are limited to Cloudflare Turnstile (bot protection) and Google Fonts on this dashboard.</p>
+              <p><code>GET /api/stats</code> with the <code>X-Stats-Token</code> request header.</p>
+              <p>The app collects usage events after the visitor opts in. This dashboard displays aggregate data.</p>
             </div>
           </div>
         </div>
@@ -721,6 +745,7 @@ function renderHtmlDashboard(metrics, showPublicWarning, token) {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "X-Robots-Tag": "noindex, nofollow",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
         "Cache-Control": "no-store",
       }
     }

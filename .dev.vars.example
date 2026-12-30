@@ -21,6 +21,9 @@ CLOUDFLARE_API_TOKEN=
 # Cloudflare account id that owns the `prompt_optimizer_events` dataset
 CLOUDFLARE_ACCOUNT_ID=
 
-# Token required to view /api/stats (?token=... or X-Stats-Token header).
+# Token required to view /api/stats (dashboard form or X-Stats-Token header).
 # If unset, /api/stats fails closed with HTTP 401.
 STATS_TOKEN=
+
+# Optional, exact HTTPS base URLs trusted by the site operator.
+CUSTOM_PROVIDER_BASE_URLS=

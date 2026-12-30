@@ -2173,7 +2173,6 @@
     cursor: not-allowed;
   }
 </style>
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 </head>
 <body>
 
@@ -2686,16 +2685,18 @@
           </div>
           <div class="guide-tab-content" id="guideTab_privacy" style="display: none;">
             <h1>Privacy Policy</h1>
-            <p><strong>Effective Date:</strong> July 7, 2026</p>
+            <p><strong>Effective Date:</strong> December 30, 2026</p>
             <h2>Browser storage</h2>
             <p>The app saves preferences, personal API keys, prompt history, saved library items, and Test Bench choices in browser storage. Personal API keys are saved in plaintext. Clear this site's browser data to remove locally saved information.</p>
 
             <h2>Model and audio requests</h2>
             <p>Cloudflare Pages Functions forward the data a model request needs to the selected provider or custom endpoint. This can include prompt text, test inputs, images, and your personal API key. Shared keys are loaded from Cloudflare Pages secrets. The provider's terms and privacy policy apply to data it receives.</p>
-            <p>Browser dictation may use a remote speech service. The Whisper fallback sends audio through a Pages Function to Groq.</p>
+            <p>Browser dictation may use a remote speech service. The Whisper fallback sends audio through a Pages Function to Groq. The browser also requests fonts from Google Fonts and loads Tesseract code and language data from external CDNs when you use image text extraction.</p>
 
             <h2>Usage analytics</h2>
-            <p>The app sends event names, random browser and session identifiers, and paste-to-copy timing to Cloudflare Analytics Engine. The app's usage events omit prompt text and API keys. The browser identifier is stored in local storage and the session identifier in session storage.</p>
+            <p>Optional usage analytics sends event names, random browser and session identifiers, and paste-to-copy timing to Cloudflare Analytics Engine. Usage events omit prompt text and API keys.</p>
+            <label><input id="analyticsOptIn" type="checkbox" aria-describedby="analyticsChoiceHint"> Share usage analytics</label>
+            <p id="analyticsChoiceHint">You can turn this off here at any time. Turning it off deletes the analytics identifiers from this browser and stops future usage events.</p>
 
             <p>The hosted site also uses Cloudflare Web Analytics to measure page performance, including page load timing. See <a href="https://developers.cloudflare.com/web-analytics/data-metrics/data-origin-and-collection/">Cloudflare Web Analytics data collection</a>.</p>
 
@@ -2745,64 +2746,83 @@
   <div class="mobile-menu-scrim" id="mobileMenuScrim"></div>
 
   <script>
-    // ---------- Anonymous Event Tracking (Cloudflare Analytics Engine) ----------
-    // Declared at top-level script scope (not inside an IIFE) so the
-    // `track()` helper and its state are visible to the click handlers
-    // wired up inside the IIFE below.
-    var VISITOR_KEY = 'prompt_optimizer_visitor_id';
-      var visitorId = localStorage.getItem(VISITOR_KEY);
-      if (!visitorId) {
-        visitorId = generateUUID();
-        try {
-          localStorage.setItem(VISITOR_KEY, visitorId);
-        } catch (e) {
-          console.warn('Failed to save visitor ID to localStorage:', e);
+    window.addEventListener('load', () => {
+      const site = document.querySelector('meta[name="cloudflare-rum-site"]')?.content;
+      const beaconUrl = 'https://static.cloudflareinsights.com/beacon.min.js';
+      if (!site || document.querySelector('script[src^="' + beaconUrl + '"]')) return;
+      const beacon = document.createElement('script');
+      beacon.type = 'module';
+      beacon.src = beaconUrl;
+      beacon.dataset.cfBeacon = JSON.stringify({ token: site });
+      document.head.append(beacon);
+    }, { once: true });
+
+    const analyticsOptIn = document.getElementById('analyticsOptIn');
+    const consentKey = 'promptimizer-usage-analytics';
+    const visitorKey = 'prompt_optimizer_visitor_id';
+    const sessionKey = 'prompt_optimizer_session_id';
+
+    function track(event, properties) {
+      let visitorId, sessionId, isNewSession;
+      try {
+        if (localStorage.getItem(consentKey) !== 'yes') return;
+        visitorId = localStorage.getItem(visitorKey);
+        sessionId = sessionStorage.getItem(sessionKey);
+        isNewSession = !sessionId;
+        if (!visitorId) {
+          visitorId = crypto.randomUUID();
+          localStorage.setItem(visitorKey, visitorId);
         }
-      }
-
-      var SESSION_KEY = 'prompt_optimizer_session_id';
-      var sessionId = sessionStorage.getItem(SESSION_KEY);
-      var isNewSession = false;
-      if (!sessionId) {
-        sessionId = generateUUID();
-        sessionStorage.setItem(SESSION_KEY, sessionId);
-        isNewSession = true;
-      }
-
-      function generateUUID() {
-        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-          return crypto.randomUUID();
+        if (!sessionId) {
+          sessionId = crypto.randomUUID();
+          sessionStorage.setItem(sessionKey, sessionId);
         }
-        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
-          var r = Math.random() * 16 | 0,
-              v = c === 'x' ? r : (r & 0x3 | 0x8);
-          return v.toString(16);
-        });
+      } catch {
+        return;
       }
 
-      function track(event, properties) {
-        var payload = {
-          event: event,
-          sessionId: sessionId,
-          visitorId: visitorId,
-          pasteToCopyTime: properties && properties.pasteToCopyTime
-        };
-        if (typeof navigator.sendBeacon === 'function') {
-          var blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
-          navigator.sendBeacon('/api/event', blob);
+      function send(name, timing) {
+        const payload = JSON.stringify({ event: name, sessionId, visitorId, pasteToCopyTime: timing });
+        if (navigator.sendBeacon?.('/api/event', new Blob([payload], { type: 'application/json' }))) return;
+        fetch('/api/event', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+          keepalive: true
+        }).catch(() => {});
+      }
+
+      if (isNewSession) send('session_start');
+      if (event !== 'session_start') send(event, properties?.pasteToCopyTime);
+    }
+
+    function clearAnalyticsIds() {
+      localStorage.removeItem(visitorKey);
+      sessionStorage.removeItem(sessionKey);
+    }
+
+    try {
+      analyticsOptIn.checked = localStorage.getItem(consentKey) === 'yes';
+      if (analyticsOptIn.checked) track('session_start');
+      else clearAnalyticsIds();
+    } catch {
+      analyticsOptIn.disabled = true;
+    }
+
+    analyticsOptIn.addEventListener('change', () => {
+      try {
+        if (analyticsOptIn.checked) {
+          localStorage.setItem(consentKey, 'yes');
+          track('session_start');
         } else {
-          fetch('/api/event', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-            keepalive: true
-          }).catch(function() {});
+          localStorage.removeItem(consentKey);
+          clearAnalyticsIds();
         }
+      } catch {
+        analyticsOptIn.checked = false;
+        analyticsOptIn.disabled = true;
       }
-
-      if (isNewSession) {
-        track('session_start');
-      }
+    });
 
       var lastPasteTime = null;
       var placeholderFilledTracked = false;
@@ -3161,150 +3181,57 @@
         return fields;
       }
 
-      var turnstileSiteKey = null;
-      var mainTurnstileWidgetId = null;
-      var feedbackTurnstileId = null;
-      var mainTurnstileReady = false;
-      var mainTurnstileError = null;
-      var turnstileInitScheduled = false;
+      let feedbackTurnstileId = null;
+      let turnstileScript;
+      let publicConfigRequest;
 
-      function isLocalHost() {
-        var h = (location.hostname || '').toLowerCase();
-        return h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h.endsWith('.localhost');
-      }
-
-      function needsTurnstileToken() {
-        return false;
-      }
-
-      function getMainTurnstileToken() {
-        if (!window.turnstile || mainTurnstileWidgetId === null) return '';
-        try {
-          return turnstile.getResponse(mainTurnstileWidgetId) || '';
-        } catch (e) {
-          return '';
-        }
-      }
-
-      function setTurnstileStatus(message, isError) {
-        var mainContainer = document.getElementById('main-turnstile-container');
-        if (!mainContainer) return;
-        var statusEl = document.getElementById('turnstileStatus');
-        if (!statusEl) {
-          statusEl = document.createElement('div');
-          statusEl.id = 'turnstileStatus';
-          statusEl.style.cssText = 'width:100%;text-align:center;font-size:12px;margin-top:8px;color:var(--muted);';
-          mainContainer.appendChild(statusEl);
-        }
-        statusEl.textContent = message || '';
-        statusEl.style.color = isError ? 'var(--danger, #f87171)' : 'var(--muted)';
-        statusEl.style.display = message ? 'block' : 'none';
-      }
-
-      function renderMainTurnstile() {
-        if (!turnstileSiteKey || !window.turnstile) return;
-        var mainContainer = document.getElementById('main-turnstile-container');
-        if (!mainContainer || mainTurnstileWidgetId !== null) return;
-
-        mainTurnstileReady = false;
-        mainTurnstileError = null;
-        mainTurnstileWidgetId = turnstile.render(mainContainer, {
-          sitekey: turnstileSiteKey,
-          theme: 'dark',
-          callback: function () {
-            mainTurnstileReady = true;
-            mainTurnstileError = null;
-            setTurnstileStatus('');
-          },
-          'error-callback': function (code) {
-            mainTurnstileReady = false;
-            mainTurnstileError = code || 'unknown';
-            setTurnstileStatus(
-              'Captcha failed to load (error ' + mainTurnstileError + '). ' +
-              'Refresh the page, disable blockers, or add your own API key in Settings.',
-              true
-            );
-          },
-          'expired-callback': function () {
-            mainTurnstileReady = false;
-            setTurnstileStatus('Captcha expired — complete it again before optimizing.', true);
-          }
+      function getPublicConfig() {
+        publicConfigRequest ||= fetch('/api/optimize-prompt').then(response => {
+          if (!response.ok) throw new Error('Shared model status is unavailable. Try again.');
+          return response.json();
+        }).catch(error => {
+          publicConfigRequest = null;
+          throw error;
         });
+        return publicConfigRequest;
       }
 
-      function initTurnstile(siteKey) {
-        // Production site keys reject unauthorized hostnames (incl. localhost).
-        // Local wrangler skips verification server-side, so skip the widget too.
-        if (isLocalHost()) {
-          turnstileSiteKey = null;
-          var localContainer = document.getElementById('main-turnstile-container');
-          if (localContainer) localContainer.style.display = 'none';
-          return;
-        }
-
-        turnstileSiteKey = siteKey;
-        if (!turnstileSiteKey) return;
-
-        function tryRender() {
-          if (window.turnstile) {
-            renderMainTurnstile();
-            return;
+      function loadTurnstile() {
+        if (window.turnstile) return Promise.resolve(window.turnstile);
+        turnstileScript ||= new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+          script.async = true;
+          const timeout = setTimeout(fail, 10000);
+          function fail() {
+            clearTimeout(timeout);
+            script.remove();
+            turnstileScript = null;
+            reject(new Error('Security verification could not load. Check your connection or use your own API key.'));
           }
-          // Script is async/defer — retry until api.js is available.
-          if (!turnstileInitScheduled) {
-            turnstileInitScheduled = true;
-            var attempts = 0;
-            var timer = setInterval(function () {
-              attempts += 1;
-              if (window.turnstile) {
-                clearInterval(timer);
-                turnstileInitScheduled = false;
-                renderMainTurnstile();
-              } else if (attempts >= 40) {
-                clearInterval(timer);
-                turnstileInitScheduled = false;
-                setTurnstileStatus(
-                  'Captcha script failed to load. Check network/ad blockers, or use your own API key in Settings.',
-                  true
-                );
-              }
-            }, 250);
-          }
-        }
-        tryRender();
-      }
-
-      function resetMainTurnstile() {
-        mainTurnstileReady = false;
-        if (window.turnstile && mainTurnstileWidgetId !== null) {
-          turnstile.reset(mainTurnstileWidgetId);
-        }
+          script.onerror = fail;
+          script.onload = () => {
+            if (!window.turnstile) return fail();
+            clearTimeout(timeout);
+            resolve(window.turnstile);
+          };
+          document.head.append(script);
+        });
+        return turnstileScript;
       }
 
       function refreshEngineChip() {
-        var settings = loadSettings();
-        var stored = (settings.provider && settings.provider !== 'hosted') ? (settings.providerKeys[settings.provider] || {}) : {};
-        
-        if (stored.apiKey && settings.provider && settings.provider !== 'hosted') {
-          updateEngineChipUI('● ' + settings.provider + ' (' + (stored.model || 'default') + ')', false);
+        const fields = providerFields();
+        if (fields.api_key) {
+          updateEngineChipUI('● ' + fields.provider + ' (' + (fields.model || 'default') + ')', false);
           return;
         }
 
-        fetch('/api/optimize-prompt')
-          .then(function (res) { return res.json(); })
-          .then(function (data) {
-            if (data && data.model) {
-              updateEngineChipUI('● ' + data.model + ' · live', false);
-            } else {
-              updateEngineChipUI('● ready', false);
-            }
-            if (data && data.turnstile_site_key) {
-              initTurnstile(data.turnstile_site_key);
-            }
-          })
-          .catch(function () {
-            updateEngineChipUI('● ready', false);
-          });
+        getPublicConfig().then(data => {
+          updateEngineChipUI(data.model ? '● ' + data.model + ' · live' : '● ready', false);
+        }).catch(() => {
+          updateEngineChipUI('● ready', false);
+        });
       }
 
       function parseFetchResponse(res) {
@@ -3623,7 +3550,7 @@
 
         var tokenLabel = (isEstimated ? '~' : '') + totalTokens + ' tokens';
         var modelLabel = data.model ? (' · model: ' + data.model) : '';
-        statsStrip.innerHTML = '⏱ ' + elapsed.toFixed(1) + ' s · ' + tokenLabel + ' · ' + costText + modelLabel;
+        statsStrip.textContent = '⏱ ' + elapsed.toFixed(1) + ' s · ' + tokenLabel + ' · ' + costText + modelLabel;
         statsStrip.style.display = 'block';
       }
 
@@ -4032,17 +3959,6 @@
         var promptText = rawPrompt.value.trim();
         if (!promptText) return;
 
-        var turnstileToken = getMainTurnstileToken();
-        if (needsTurnstileToken() && !turnstileToken) {
-          status = 'idle';
-          setCtaLoading(false);
-          renderOutputBody();
-          emptyStateText.textContent = mainTurnstileError
-            ? ('Captcha error (' + mainTurnstileError + '). Refresh the page or add your own API key in Settings.')
-            : 'Please complete the captcha check below the prompt, then try again.';
-          return;
-        }
-
         track('optimize_run');
 
         resetEmptyText();
@@ -4054,7 +3970,6 @@
         var payload = {
           prompt: promptText,
           ...engineFields(options, resultImage),
-          cf_turnstile_response: turnstileToken,
           ...providerFields()
         };
 
@@ -4196,7 +4111,6 @@
       }
 
       function handleOptimizeSuccess(promptText, options, data) {
-        resetMainTurnstile();
         finishProgressBar();
         var elapsed = (Date.now() - optimizeStartTime) / 1000;
         resultOptions = options;
@@ -4230,7 +4144,6 @@
       }
 
       function handleOptimizeError(err) {
-        resetMainTurnstile();
         failProgressBar();
         document.getElementById('statsStrip').style.display = 'none';
         status = 'idle';
@@ -4321,8 +4234,9 @@
 
       function closeBench() {
         benchOpen = false;
+        benchRequestId++;
+        benchRun.disabled = false;
         if (benchAbortController) {
-          benchRequestId++;
           benchAbortController.abort();
           benchAbortController = null;
           benchRun.disabled = false;
@@ -4427,11 +4341,6 @@
           }
         }, 30000);
 
-        var turnstileToken = '';
-        if (window.turnstile && mainTurnstileWidgetId !== null) {
-          turnstileToken = turnstile.getResponse(mainTurnstileWidgetId);
-        }
-
         var comparison = document.getElementById('benchModel').value;
         var split = comparison.indexOf('/');
         var route = comparison ? { provider: comparison.slice(0, split), model: comparison.slice(split + 1) } : providerFields();
@@ -4441,7 +4350,6 @@
           body: JSON.stringify({
             original: mergeTestInput(promptText, bench.input),
             optimized: mergeTestInput(optimizedText, bench.input),
-            cf_turnstile_response: turnstileToken,
             max_tokens: Number(document.getElementById('benchLimit').value),
             ...route
           }),
@@ -4479,7 +4387,6 @@
             }
           })
           .then(function () {
-            resetMainTurnstile();
             if (requestId !== benchRequestId) return;
             benchRun.disabled = false;
             benchRun.textContent = 'Run comparison';
@@ -5293,17 +5200,11 @@
         refineSubmitBtn.textContent = 'Refining…';
         refineInput.disabled = true;
 
-        var turnstileToken = '';
-        if (window.turnstile && mainTurnstileWidgetId !== null) {
-          turnstileToken = turnstile.getResponse(mainTurnstileWidgetId);
-        }
-
         var payload = {
           prompt: resultInput,
           ...engineFields(resultOptions, resultImage === attachedImage ? resultImage : null),
           previous_prompt: currentResult.optimized_prompt,
           refinement_instruction: instruction,
-          cf_turnstile_response: turnstileToken,
           ...providerFields()
         };
 
@@ -5343,7 +5244,6 @@
             alert((err && err.message) || 'Refinement failed.');
           })
           .then(function () {
-            resetMainTurnstile();
             refineSubmitBtn.disabled = false;
             updateInputState();
             refineSubmitBtn.textContent = 'Refine';
@@ -5374,18 +5274,13 @@
         setFeedbackError('');
 
         setTimeout(function () {
-          if (window.turnstile && turnstileSiteKey) {
-            if (feedbackTurnstileId !== null) {
-              turnstile.remove(feedbackTurnstileId);
-            }
-            feedbackTurnstileId = turnstile.render('#feedback-turnstile-container', {
-              sitekey: turnstileSiteKey,
-              theme: 'dark',
-              callback: function (token) {
-                console.log("Feedback Turnstile success token acquired.");
-              }
-            });
-          }
+          getPublicConfig().then(async data => {
+            if (!data.turnstile_site_key) return;
+            const widget = await loadTurnstile();
+            const container = document.getElementById('feedback-turnstile-container');
+            if (!container.getClientRects().length || feedbackTurnstileId !== null) return;
+            feedbackTurnstileId = widget.render(container, { sitekey: data.turnstile_site_key, theme: 'auto' });
+          }).catch(() => {});
         }, 200);
       }
 
@@ -5649,7 +5544,9 @@
           return;
         }
         var script = document.createElement('script');
-        script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+        script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+        script.integrity = 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F';
+        script.crossOrigin = 'anonymous';
         script.onload = function() {
           callback();
         };
