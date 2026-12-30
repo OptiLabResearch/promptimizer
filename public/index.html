@@ -5775,13 +5775,22 @@
       var dictateCloseBtn = document.getElementById('dictateCloseBtn');
 
       var isRecording = false;
+      var activeMode = null; // 'speech' | 'whisper'
+      var mediaRecorder = null;
+      var mediaStream = null;
+      var recordedChunks = [];
+      var prefersWhisperFallback = false;
+      try {
+        prefersWhisperFallback = sessionStorage.getItem('promptimizerPreferWhisper') === '1';
+      } catch (e) {}
 
-      // Web Speech API references
+      // Web Speech API + MediaRecorder (Whisper fallback) references
       var recognition = null;
       var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      var canRecordAudio = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
 
-      // If browser doesn't support Web Speech API, hide the dictate button
-      if (!SpeechRecognition) {
+      // Only hide dictate button if neither Web Speech nor MediaRecorder is supported
+      if (!SpeechRecognition && !canRecordAudio) {
         if (dictateBtn) {
           dictateBtn.style.display = 'none';
         }
@@ -5821,10 +5830,21 @@
 
       function startDictationSession() {
         if (!dictateActionBtn || !dictatePulse || !dictateStatus) return;
-        if (!SpeechRecognition) {
-          dictateStatus.textContent = 'Voice dictation is not supported in this browser. Try Chrome, Edge, or Safari.';
+        if ((!SpeechRecognition || prefersWhisperFallback) && canRecordAudio) {
+          activeMode = 'whisper';
+          isRecording = true;
+          dictateActionBtn.textContent = 'Stop';
+          dictateActionBtn.className = 'dictate-btn-action stop';
+          dictatePulse.style.display = 'inline-block';
+          dictateStatus.textContent = 'Starting microphone...';
+          startWhisperRecording();
           return;
         }
+        if (!SpeechRecognition) {
+          dictateStatus.textContent = 'Voice dictation is not supported in this browser.';
+          return;
+        }
+        activeMode = 'speech';
         isRecording = true;
         dictateActionBtn.textContent = 'Stop';
         dictateActionBtn.className = 'dictate-btn-action stop';
@@ -5834,9 +5854,115 @@
         startBrowserSpeech();
       }
 
+      function releaseMediaStream() {
+        if (mediaStream) {
+          try {
+            mediaStream.getTracks().forEach(function (t) { t.stop(); });
+          } catch (e) {}
+          mediaStream = null;
+        }
+      }
+
+      function insertTranscriptAtCursor(text) {
+        if (!text) return;
+        var startPos = rawPrompt.selectionStart;
+        var endPos = rawPrompt.selectionEnd;
+        var originalText = rawPrompt.value;
+        var before = '';
+        var after = '';
+        if (startPos !== undefined && endPos !== undefined) {
+          before = originalText.substring(0, startPos);
+          after = originalText.substring(endPos, originalText.length);
+        } else {
+          before = originalText;
+        }
+        if (before && !before.endsWith(' ') && !before.endsWith('\n')) before += ' ';
+        if (after && !after.startsWith(' ') && !after.startsWith('\n')) after = ' ' + after;
+        rawPrompt.value = before + text + after;
+        var cursor = before.length + text.length;
+        rawPrompt.selectionStart = cursor;
+        rawPrompt.selectionEnd = cursor;
+        updateInputState();
+      }
+
+      function startWhisperRecording() {
+        recordedChunks = [];
+        navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+          if (!isRecording || activeMode !== 'whisper') {
+            stream.getTracks().forEach(function (t) { t.stop(); });
+            return;
+          }
+          mediaStream = stream;
+          var options = {};
+          var preferredTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/ogg'];
+          if (typeof MediaRecorder.isTypeSupported === 'function') {
+            for (var i = 0; i < preferredTypes.length; i++) {
+              if (MediaRecorder.isTypeSupported(preferredTypes[i])) {
+                options.mimeType = preferredTypes[i];
+                break;
+              }
+            }
+          }
+          mediaRecorder = new MediaRecorder(stream, options);
+          mediaRecorder.ondataavailable = function (event) {
+            if (event.data && event.data.size > 0) recordedChunks.push(event.data);
+          };
+          mediaRecorder.onstop = function () {
+            releaseMediaStream();
+            var mimeType = (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm';
+            var ext = mimeType.indexOf('mp4') !== -1 ? 'mp4' : mimeType.indexOf('ogg') !== -1 ? 'ogg' : 'webm';
+            var blob = new Blob(recordedChunks, { type: mimeType });
+            recordedChunks = [];
+            if (!blob.size) {
+              if (dictateStatus) dictateStatus.textContent = 'No audio captured. Try again.';
+              return;
+            }
+            if (dictateStatus) dictateStatus.textContent = 'Transcribing...';
+            if (dictateActionBtn) dictateActionBtn.disabled = true;
+            var fd = new FormData();
+            fd.append('audio', blob, 'recording.' + ext);
+            if (navigator.language) fd.append('language', navigator.language);
+            fetch('/api/transcribe', { method: 'POST', body: fd })
+              .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+              .then(function (res) {
+                if (!res.ok || !res.data || !res.data.ok) {
+                  throw new Error((res.data && res.data.error) || 'Transcription failed.');
+                }
+                var text = String(res.data.text || '').trim();
+                if (text) {
+                  insertTranscriptAtCursor(text);
+                  if (dictateStatus) dictateStatus.textContent = 'Transcribed! Ready to dictate.';
+                } else {
+                  if (dictateStatus) dictateStatus.textContent = 'No speech detected. Try again.';
+                }
+              })
+              .catch(function (err) {
+                console.error('Transcription error:', err);
+                if (dictateStatus) dictateStatus.textContent = err.message || 'Transcription failed.';
+              })
+              .finally(function () {
+                if (dictateActionBtn) dictateActionBtn.disabled = false;
+              });
+          };
+          mediaRecorder.start();
+          if (dictateStatus) dictateStatus.textContent = 'Recording... click Stop to transcribe.';
+        }).catch(function (err) {
+          console.error('Microphone error:', err);
+          var msg = 'Could not access microphone.';
+          if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+            msg = 'Mic permission denied. Allow microphone access in browser settings.';
+          } else if (err && err.name === 'NotFoundError') {
+            msg = 'No microphone detected. Connect a mic and try again.';
+          }
+          stopDictationSession(msg);
+        });
+      }
+
       function stopDictationSession(statusText) {
         if (!isRecording) return;
         isRecording = false;
+        var mode = activeMode;
+        activeMode = null;
 
         if (dictateActionBtn) {
           dictateActionBtn.textContent = 'Record';
@@ -5844,11 +5970,21 @@
         }
         if (dictatePulse) dictatePulse.style.display = 'none';
 
+        if (mode === 'whisper') {
+          if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+            try { mediaRecorder.stop(); } catch (e) { releaseMediaStream(); }
+          } else {
+            releaseMediaStream();
+          }
+          if (statusText && dictateStatus) dictateStatus.textContent = statusText;
+          return;
+        }
+
         if (recognition) {
           recognition.onend = null;
           recognition.onerror = null;
           recognition.onresult = null;
-          recognition.stop();
+          try { recognition.stop(); } catch (e) {}
         }
         if (dictateStatus) {
           dictateStatus.textContent = statusText || 'Ready to dictate';
@@ -5918,6 +6054,23 @@
           recognition.onerror = function (event) {
             console.error('Speech recognition error:', event.error);
             if (event.error === 'no-speech' || event.error === 'aborted') {
+              return;
+            }
+            if ((event.error === 'network' || event.error === 'service-not-allowed') && canRecordAudio) {
+              // Auto-fallback to server-side Whisper transcription via /api/transcribe
+              prefersWhisperFallback = true;
+              try { sessionStorage.setItem('promptimizerPreferWhisper', '1'); } catch (e) {}
+              fatalError = true;
+              if (recognition) {
+                recognition.onend = null;
+                recognition.onerror = null;
+                recognition.onresult = null;
+                try { recognition.stop(); } catch (e) {}
+              }
+              activeMode = 'whisper';
+              isRecording = true;
+              if (dictateStatus) dictateStatus.textContent = 'Switching to mic recording...';
+              startWhisperRecording();
               return;
             }
             var errMsg = 'Error: ' + event.error;
